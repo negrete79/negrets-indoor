@@ -33,7 +33,7 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
       const start = Math.max(0, cfg.start || 0);
       const end = Math.max(0, cfg.end || 0);
       playerRef.current = new YT.Player(host, {
-        videoId: vid,
+        width: '1920', height: '1080', videoId: vid,
         playerVars: {
           autoplay: 1,
           mute: (cfg.mute ?? true) ? 1 : 0,
@@ -44,7 +44,7 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
           fs: 0,
           playsinline: 1,
           start,
-          loop: 0
+          loop: 0, vq: 'hd1080'
         },
         events: {
           onReady: (e: any) => {

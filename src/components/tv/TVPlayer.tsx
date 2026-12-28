@@ -105,7 +105,7 @@ export default function TVPlayer({ code }: { code: string }) {
     let pIdx = 0;
     let count = 0;
     for (const s of sorted) {
-      out.push({ kind: 'scene', scene: s, dur: Math.max(3, s.duration_sec || defaultDur(s)) });
+      out.push({ kind: 'scene', scene: s, dur: (s.type === 'youtube' || s.type === 'video') ? 0 : Math.max(3, s.duration_sec || defaultDur(s)) });
       count++;
       const next = partners[pIdx % Math.max(1, partners.length)];
       if (partners.length && next && count >= PRIO_INTERVAL[next.priority]) {
