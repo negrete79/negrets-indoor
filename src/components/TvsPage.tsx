@@ -45,7 +45,7 @@ export default function TvsPage() {
       const { error } = await supabase.from('tvs').insert({
         user_id: user, name: newName.trim(), code, orientation: newOri, last_seen: null
       });
-      ok = !error;
+      ok = !error; if (error) alert(error.message);
     }
     setBusy(false);
     setCreating(false);
