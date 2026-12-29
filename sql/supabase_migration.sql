@@ -60,6 +60,7 @@ create table if not exists public.tickers (
   separator text not null default '  •  ',
   overlay boolean not null default false,
   active boolean not null default true,
+  template text not null default 'classico',
   created_at timestamptz not null default now()
 );
 
@@ -173,3 +174,10 @@ exception when duplicate_object then null; when undefined_object then null; end 
 
 -- Pronto. Agora crie o usuario administrador em:
 -- Authentication > Users > Add user > onegretth@gmail.com
+
+-- ------------------------------------------------------------
+-- Atualizacao para bases que ja rodaram a versao anterior:
+-- modelo visual do letreiro (classico/claro/destaque/minimalista).
+-- Rodar de novo este arquivo inteiro e seguro (tudo e idempotente).
+-- ------------------------------------------------------------
+alter table public.tickers add column if not exists template text not null default 'classico';
