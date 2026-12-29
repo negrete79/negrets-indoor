@@ -95,7 +95,7 @@ export async function fetchWeather(mode: 'gps' | 'ip' | 'city', city: string): P
   const c = await resolveCoords(mode, city);
   const d = await jsonFetch(
     `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}` +
-    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code` +
+    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day` +
     `&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=5&timezone=auto`
   );
   const daily: WeatherDay[] = (d.daily?.time || []).map((t: string, i: number) => ({
@@ -113,6 +113,7 @@ export async function fetchWeather(mode: 'gps' | 'ip' | 'city', city: string): P
     humidity: Math.round(d.current.relative_humidity_2m),
     wind: Math.round(d.current.wind_speed_10m),
     code: d.current.weather_code,
+    isDay: (d.current.is_day ?? 1) as number,
     daily,
     updated_at: Date.now()
   };

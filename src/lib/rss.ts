@@ -1,10 +1,11 @@
 import { RssItem } from './types';
 
-// Proxy mais rapido primeiro; allorigins removido (travava).
-// Cada tentativa tem 6s de limite com AbortController (compativel com navegadores antigos).
+// Proxy PROPRIO na Vercel (api/rss.js) e a primeira e principal tentativa.
+// allorigins e corsproxy.io removidos (morriam/travavam). Cada tentativa tem
+// 6s de limite com AbortController (compativel com navegadores antigos).
 const PROXIES: Array<{ name: string; wrap: (u: string) => string }> = [
+  { name: 'proxy interno', wrap: (u) => `/api/rss?url=${encodeURIComponent(u)}` },
   { name: 'direta', wrap: (u) => u },
-  { name: 'corsproxy.io', wrap: (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}` },
   { name: 'codetabs', wrap: (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}` }
 ];
 
@@ -140,7 +141,7 @@ export async function fetchRss(urlsParam: string): Promise<RssItem[]> {
 
   const cached = latestCached(25);
   if (cached.length) return cached;
-  throw new Error('Nenhum feed respondeu (direta, corsproxy.io e codetabs falharam)');
+  throw new Error('Nenhum feed respondeu (proxy interno, direta e codetabs falharam)');
 }
 
 // Diagnostico para o botao "Testar feed": erro real de cada feed/tentativa.
