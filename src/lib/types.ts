@@ -124,6 +124,7 @@ export interface Ticker {
   separator: string;
   overlay: boolean;
   active: boolean;
+  template?: string; // classico | claro | destaque | minimalista (padrao: classico)
 }
 
 export interface Partner {
