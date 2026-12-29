@@ -30,6 +30,8 @@ Crie antes o repositório vazio em github.com/new (sem README).
 
 5. Clique em **Deploy**. Pronto.
 
+> A pasta `api/` é publicada automaticamente pela Vercel como funções serverless (`/api/rss` = proxy de RSS e `/api/checkframe` = verificação de sites). Nada para configurar — elas entram no mesmo deploy.
+
 ## 3. Onde colar as chaves do Supabase
 
 1. No Supabase (supabase.com), abra seu projeto > **SQL Editor** > cole TODO o conteúdo de `sql/supabase_migration.sql` e clique em **Run** (uma vez só). Isso cria tabelas, políticas e o bucket `media`.
