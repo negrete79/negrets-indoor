@@ -1,0 +1,256 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { getUser, Pencil, Trash, CopyIc } from './ui';
+import { Scene, Playlist, Ticker, SceneType } from '../lib/types';
+import SceneModal from './SceneModal';
+import TickerModal from './TickerModal';
+
+const TYPE_LABEL: Record<string, string> = {
+  youtube: 'YouTube', video: 'Vídeo MP4', image: 'Imagem', text: 'Texto',
+  weather: 'Clima', rss: 'Notícias RSS', site: 'Site / Link', banner: 'Banner', zones: 'Zonas'
+};
+
+export default function PlaylistsPage() {
+  const [pls, setPls] = useState<Playlist[]>([]);
+  const [sel, setSel] = useState<string | null>(null);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [tickers, setTickers] = useState<Ticker[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [sceneEdit, setSceneEdit] = useState<{ editing: Partial<Scene> | null; type?: SceneType } | null>(null);
+  const [tickerEdit, setTickerEdit] = useState<Partial<Ticker> | null>(null);
+  const [newPlName, setNewPlName] = useState('');
+  const [creatingPl, setCreatingPl] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from('playlists').select('*').order('created_at', { ascending: true });
+      const list = (data || []) as Playlist[];
+      setPls(list);
+      if (list[0] && !sel) setSel(list[0].id);
+      setLoading(false);
+    })();
+    const ch = supabase.channel('panel-pls')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'playlists' }, refresh)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, []);
+
+  useEffect(() => { if (sel) refreshScenes(); }, [sel]);
+
+  async function refreshScenes() {
+    if (!sel) return;
+    const [s, t] = await Promise.all([
+      supabase.from('scenes').select('*').eq('playlist_id', sel).order('position', { ascending: true }),
+      supabase.from('tickers').select('*').eq('playlist_id', sel).order('created_at', { ascending: true })
+    ]);
+    setScenes((s.data || []) as Scene[]);
+    setTickers((t.data || []) as Ticker[]);
+  }
+
+  async function refresh() {
+    const { data } = await supabase.from('playlists').select('*').order('created_at', { ascending: true });
+    setPls((data || []) as Playlist[]);
+  }
+
+  async function createPl() {
+    const name = newPlName.trim();
+    if (!name) return;
+    const user = await getUser();
+    const { data } = await supabase.from('playlists').insert({ name, user_id: user, orientation: 'landscape', active: true }).select().single();
+    setNewPlName('');
+    setCreatingPl(false);
+    if (data) { setPls((p) => [...p, data as Playlist]); setSel(data.id); }
+  }
+
+  async function renamePl(p: Playlist) {
+    const name = prompt('Novo nome da playlist:', p.name);
+    if (name?.trim()) { await supabase.from('playlists').update({ name: name.trim() }).eq('id', p.id); refresh(); }
+  }
+
+  async function togglePl(p: Playlist, active: boolean) {
+    await supabase.from('playlists').update({ active }).eq('id', p.id);
+    refresh();
+  }
+
+  async function deletePl(p: Playlist) {
+    if (!confirm(`Excluir a playlist "${p.name}" e todas as cenas dela?`)) return;
+    await supabase.from('playlists').delete().eq('id', p.id);
+    const { data } = await supabase.from('playlists').select('*').order('created_at', { ascending: true });
+    const list = (data || []) as Playlist[];
+    setPls(list);
+    setSel(list[0]?.id ?? null);
+  }
+
+  async function saveScene(row: Partial<Scene>) {
+    const user = await getUser();
+    const payload = { ...row, user_id: user, playlist_id: sel, config: row.config || {} };
+    if (row.id) await supabase.from('scenes').update(payload).eq('id', row.id);
+    else await supabase.from('scenes').insert({ ...payload, position: scenes.length, duration_sec: row.duration_sec ?? 15 });
+    setSceneEdit(null);
+    refreshScenes();
+  }
+
+  async function patchScene(id: string, patch: Partial<Scene>) {
+    await supabase.from('scenes').update(patch).eq('id', id);
+    refreshScenes();
+  }
+
+  async function moveScene(s: Scene, dir: -1 | 1) {
+    const idx = scenes.findIndex((x) => x.id === s.id);
+    const j = idx + dir;
+    if (j < 0 || j >= scenes.length) return;
+    const other = scenes[j];
+    await supabase.from('scenes').update({ position: j }).eq('id', s.id);
+    await supabase.from('scenes').update({ position: idx }).eq('id', other.id);
+    refreshScenes();
+  }
+
+  async function dupScene(s: Scene) {
+    const user = await getUser();
+    const { id, created_at, ...rest } = s;
+    await supabase.from('scenes').insert({ ...rest, name: s.name + ' (cópia)', position: scenes.length, user_id: user });
+    refreshScenes();
+  }
+
+  async function delScene(s: Scene) {
+    if (!confirm(`Excluir a cena "${s.name}"?`)) return;
+    await supabase.from('scenes').delete().eq('id', s.id);
+    refreshScenes();
+  }
+
+  async function saveTicker(row: Partial<Ticker>) {
+    const user = await getUser();
+    const payload = { ...row, user_id: user, playlist_id: sel };
+    if (row.id) await supabase.from('tickers').update(payload).eq('id', row.id);
+    else await supabase.from('tickers').insert(payload);
+    setTickerEdit(null);
+    refreshScenes();
+  }
+
+  async function delTicker(t: Ticker) {
+    if (!confirm(`Excluir o letreiro?`)) return;
+    await supabase.from('tickers').delete().eq('id', t.id);
+    refreshScenes();
+  }
+
+  const selPl = pls.find((p) => p.id === sel);
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h2>Playlists e cenas</h2>
+          <p>Monte a programação: ordem, tempo de cada cena, letreiros e conteúdo.</p>
+        </div>
+        {!creatingPl ? (
+          <button className="btn" onClick={() => setCreatingPl(true)}>Nova playlist</button>
+        ) : (
+          <div className="row">
+            <input className="input" style={{ width: 220 }} placeholder="Nome da playlist" value={newPlName} onChange={(e) => setNewPlName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && createPl()} autoFocus />
+            <button className="btn" onClick={createPl}>Criar</button>
+            <button className="btn ghost" onClick={() => setCreatingPl(false)}>Cancelar</button>
+          </div>
+        )}
+      </div>
+
+      {loading ? <div className="empty"><div className="spin" style={{ margin: '0 auto' }} /></div> : pls.length === 0 ? (
+        <div className="empty"><b>Nenhuma playlist</b>Crie a primeira playlist para começar a montar a programação.</div>
+      ) : (
+        <>
+          <div className="row" style={{ marginBottom: 18, overflowX: 'auto', paddingBottom: 4 }}>
+            {pls.map((p) => (
+              <div key={p.id} className="row" style={{
+                padding: '8px 6px 8px 14px', borderRadius: 12, border: p.id === sel ? '1.5px solid var(--green)' : '1px solid var(--line)',
+                background: p.id === sel ? 'var(--green-soft)' : '#fff', cursor: 'pointer'
+              }} onClick={() => setSel(p.id)}>
+                <b style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{p.name}</b>
+                <span className="dot" style={{ marginTop: 0 }} />
+                <button className="icon-btn" title="Renomear" onClick={(e) => { e.stopPropagation(); renamePl(p); }}><Pencil /></button>
+                <button className="icon-btn" title="Excluir" onClick={(e) => { e.stopPropagation(); deletePl(p); }}><Trash /></button>
+              </div>
+            ))}
+          </div>
+
+          {selPl && (
+            <>
+              <div className="row" style={{ marginBottom: 14 }}>
+                <span className="chip">{scenes.filter((s) => s.active).length} cenas ativas de {scenes.length}</span>
+                <span className="chip gray">{selPl.orientation === 'portrait' ? 'Totem 9:16' : 'Deitado 16:9'}</span>
+                <span className="grow" />
+                <span className="muted">Playlist ativa</span>
+                <ToggleMini on={selPl.active} onChange={(v) => togglePl(selPl, v)} />
+              </div>
+
+              {scenes.length === 0 && <div className="empty"><b>Playlist vazia</b>Adicione YouTube, MP4, imagens, clima, RSS, banners, texto ou zonas.</div>}
+
+              {scenes.map((s, i) => (
+                <div className="list-row" key={s.id}>
+                  <span className="num">{i + 1}</span>
+                  <div style={{ minWidth: 130, flex: '1 1 160px' }}>
+                    <b>{s.name || TYPE_LABEL[s.type]}</b>
+                    <div className="muted">{TYPE_LABEL[s.type] || s.type}</div>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <input className="input" style={{ width: 74, padding: '6px 8px' }} type="number" min={0} max={3600}
+                      value={s.duration_sec} title="Tempo em segundos (0 = até o fim, para vídeos)"
+                      onChange={(e) => patchScene(s.id, { duration_sec: Math.max(0, Number(e.target.value) || 0) })} />
+                    <span className="muted">seg</span>
+                  </div>
+                  <ToggleMini on={s.active} onChange={(v) => patchScene(s.id, { active: v })} />
+                  <button className="icon-btn" title="Subir" onClick={() => moveScene(s, -1)} disabled={i === 0}>↑</button>
+                  <button className="icon-btn" title="Descer" onClick={() => moveScene(s, 1)} disabled={i === scenes.length - 1}>↓</button>
+                  <button className="icon-btn" title="Editar" onClick={() => setSceneEdit({ editing: s })}><Pencil /></button>
+                  <button className="icon-btn" title="Duplicar" onClick={() => dupScene(s)}><CopyIc /></button>
+                  <button className="icon-btn" title="Excluir" onClick={() => delScene(s)}><Trash /></button>
+                </div>
+              ))}
+
+              <button className="btn" style={{ marginTop: 8 }} onClick={() => setSceneEdit({ editing: null })}>Adicionar cena</button>
+
+              <div className="card" style={{ marginTop: 26 }}>
+                <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+                  <div className="card-title" style={{ margin: 0 }}>Letreiros desta playlist</div>
+                  <button className="btn small" onClick={() => setTickerEdit({ text: '', source: 'manual', direction: 'left', pos: 'bottom', angle: 0, speed: 80, font_family: 'Inter', font_size: 42, color: '#FFFFFF', bg_color: '#111827', bg_opacity: 70, separator: '  •  ', overlay: false, active: true, template: 'classico' })}>Novo letreiro</button>
+                </div>
+                {tickers.length === 0 && <div className="empty" style={{ padding: 16 }}>Nenhum letreiro. Adicione um letreiro fixo por cima de todas as cenas.</div>}
+                {tickers.map((t) => (
+                  <div className="list-row" key={t.id}>
+                    <b style={{ minWidth: 100, flex: '1 1 140px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {t.source === 'manual' ? t.text : t.source === 'rss' ? 'Manchetes RSS' : 'Clima'}
+                    </b>
+                    <span className="chip gray">{t.pos}{t.overlay ? ' + fixo' : ''}</span>
+                    <span className="chip gray">{t.direction}</span>
+                    <ToggleMini on={t.active} onChange={(v) => supabase.from('tickers').update({ active: v }).eq('id', t.id).then(refreshScenes)} />
+                    <button className="icon-btn" onClick={() => setTickerEdit(t)}><Pencil /></button>
+                    <button className="icon-btn" onClick={() => delTicker(t)}><Trash /></button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {sceneEdit && (
+        <SceneModal
+          playlistId={sel!}
+          initial={sceneEdit.editing}
+          scenes={scenes}
+          onClose={() => setSceneEdit(null)}
+          onSave={saveScene}
+        />
+      )}
+      {tickerEdit && (
+        <TickerModal
+          initial={tickerEdit}
+          onClose={() => setTickerEdit(null)}
+          onSave={saveTicker}
+        />
+      )}
+    </>
+  );
+}
+
+function ToggleMini({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return <button type="button" className={'toggle' + (on ? ' on' : '')} onClick={() => onChange(!on)} />;
+}
