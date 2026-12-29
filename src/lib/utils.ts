@@ -2,6 +2,21 @@ export function cls(...parts: Array<string | false | null | undefined>): string 
   return parts.filter(Boolean).join(' ');
 }
 
+// ---------- Link publico das TVs ----------
+
+// Dominio de PRODUCAO para montar os links das TVs.
+// NUNCA usar window.location.origin: o painel pode estar aberto no dominio de
+// pre-visualizacao da Vercel (negrets-indoor-xxxx-....vercel.app), que e outro
+// ambiente. A TV precisa abrir no dominio de producao.
+const ENV_PUBLIC_URL = String((import.meta as any).env?.VITE_PUBLIC_URL || '').trim();
+const FIXED_PRODUCTION_URL = 'https://negrets-indoor.vercel.app';
+
+export const PUBLIC_URL: string = (ENV_PUBLIC_URL || FIXED_PRODUCTION_URL).replace(/\/+$/, '');
+
+export function tvLink(code: string): string {
+  return `${PUBLIC_URL}/#/tv/${code}`;
+}
+
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }

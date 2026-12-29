@@ -3,39 +3,60 @@ import { RssItem } from './types';
 // Proxy PROPRIO na Vercel (api/rss.js) e a primeira e principal tentativa.
 // allorigins e corsproxy.io removidos (morriam/travavam). Cada tentativa tem
 // 6s de limite com AbortController (compativel com navegadores antigos).
-const PROXIES: Array<{ name: string; wrap: (u: string) => string }> = [
-  { name: 'proxy interno', wrap: (u) => `/api/rss?url=${encodeURIComponent(u)}` },
+export const PROXY_LIST: Array<{ name: string; wrap: (u: string) => string }> = [
+  { name: 'proxy interno (/api/rss)', wrap: (u) => `/api/rss?url=${encodeURIComponent(u)}` },
   { name: 'direta', wrap: (u) => u },
   { name: 'codetabs', wrap: (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}` }
 ];
 
 const FEED_TIMEOUT = 6000;
 
+export interface RssAttempt {
+  via: string;       // nome da tentativa (proxy interno, direta, codetabs)
+  requestedUrl: string; // URL efetivamente requisitada
+  status?: number;   // HTTP status, quando houve resposta
+  error?: string;    // erro real (timeout, HTTP 4xx/5xx, conteudo invalido)
+}
+
 function abortError(e: any): boolean {
   return e && (e.name === 'AbortError' || e.name === 'TimeoutError');
 }
 
-async function fetchText(url: string): Promise<string> {
-  const errors: string[] = [];
-  for (const p of PROXIES) {
+function validFeed(txt: string): boolean {
+  return !!txt && (txt.includes('<rss') || txt.includes('<feed') || txt.includes('<?xml') || txt.includes('<item'));
+}
+
+// Tenta a lista inteira e devolve o XML + o relatorio de cada tentativa.
+async function tryFetch(url: string): Promise<{ xml?: string; attempts: RssAttempt[] }> {
+  const attempts: RssAttempt[] = [];
+  for (const p of PROXY_LIST) {
+    const requestedUrl = p.wrap(url);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), FEED_TIMEOUT);
     try {
-      const r = await fetch(p.wrap(url), { signal: ctl.signal });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const txt = await r.text();
-      if (!txt || !(txt.includes('<rss') || txt.includes('<feed') || txt.includes('<?xml') || txt.includes('<item'))) {
-        throw new Error('resposta não é um feed válido');
+      const r = await fetch(requestedUrl, { signal: ctl.signal });
+      if (!r.ok) {
+        attempts.push({ via: p.name, requestedUrl, status: r.status, error: 'HTTP ' + r.status });
+        continue;
       }
-      return txt;
+      const txt = await r.text();
+      if (!validFeed(txt)) {
+        attempts.push({ via: p.name, requestedUrl, status: r.status, error: 'resposta não é um feed (sem <rss>/<item>)' });
+        continue;
+      }
+      attempts.push({ via: p.name, requestedUrl, status: r.status });
+      return { xml: txt, attempts };
     } catch (e: any) {
-      const msg = abortError(e) ? `sem resposta em ${FEED_TIMEOUT / 1000}s` : (e.message || 'falhou');
-      errors.push(`${p.name}: ${msg}`);
+      attempts.push({
+        via: p.name,
+        requestedUrl,
+        error: abortError(e) ? `sem resposta em ${FEED_TIMEOUT / 1000}s (timeout)` : (e.message || 'falhou')
+      });
     } finally {
       clearTimeout(timer);
     }
   }
-  throw new Error(errors.join(' | '));
+  return { attempts };
 }
 
 function tagText(el: Element, names: string[]): string {
@@ -122,14 +143,13 @@ export async function fetchRss(urlsParam: string): Promise<RssItem[]> {
   if (!feeds.length) throw new Error('Nenhum feed configurado');
 
   const results = await Promise.all(feeds.map(async (u) => {
-    try {
-      const xml = await fetchText(u);
-      const items = parseFeed(xml).slice(0, PER_FEED);
+    const res = await tryFetch(u);
+    if (res.xml) {
+      const items = parseFeed(res.xml).slice(0, PER_FEED);
       if (items.length) writeCache(u, items);
       return items;
-    } catch {
-      return cachedFor(u); // este feed falhou; os outros continuam
     }
+    return cachedFor(u); // este feed falhou; os outros continuam
   }));
 
   const out: RssItem[] = [];
@@ -144,18 +164,30 @@ export async function fetchRss(urlsParam: string): Promise<RssItem[]> {
   throw new Error('Nenhum feed respondeu (proxy interno, direta e codetabs falharam)');
 }
 
-// Diagnostico para o botao "Testar feed": erro real de cada feed/tentativa.
-export async function testRss(urlsParam: string): Promise<Array<{ url: string; ok: boolean; count: number; error: string }>> {
+// Diagnostico para o botao "Testar feed": URL tentada, status/erro real de
+// CADA tentativa e quantas manchetes vieram.
+export interface RssFeedTest {
+  url: string;
+  ok: boolean;
+  count: number;
+  error: string;
+  attempts: RssAttempt[];
+}
+
+export async function testRss(urlsParam: string): Promise<RssFeedTest[]> {
   const feeds = splitFeeds(urlsParam);
-  if (!feeds.length) return [{ url: '', ok: false, count: 0, error: 'Nenhum feed configurado' }];
+  if (!feeds.length) {
+    return [{ url: '', ok: false, count: 0, error: 'Nenhum feed configurado', attempts: [] }];
+  }
   return Promise.all(feeds.map(async (u) => {
-    try {
-      const xml = await fetchText(u);
-      const items = parseFeed(xml);
-      if (!items.length) return { url: u, ok: false, count: 0, error: 'feed carregou mas não tem manchetes' };
-      return { url: u, ok: true, count: items.length, error: '' };
-    } catch (e: any) {
-      return { url: u, ok: false, count: 0, error: e.message || 'falhou' };
+    const res = await tryFetch(u);
+    if (res.xml) {
+      const items = parseFeed(res.xml);
+      if (items.length) {
+        return { url: u, ok: true, count: items.length, error: '', attempts: res.attempts };
+      }
+      return { url: u, ok: false, count: 0, error: 'feed carregou mas não tem manchetes', attempts: res.attempts };
     }
+    return { url: u, ok: false, count: 0, error: res.attempts.map((a) => `${a.via}: ${a.error}`).join(' | '), attempts: res.attempts };
   }));
 }
