@@ -4,7 +4,9 @@
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-module.exports = async (req, res) => {
+// Formato ESM: o package.json do projeto usa "type": "module", entao a funcao
+// precisa de export default (module.exports nao exporta nada nesse caso).
+export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
@@ -47,4 +49,4 @@ module.exports = async (req, res) => {
   } finally {
     clearTimeout(timer);
   }
-};
+}
