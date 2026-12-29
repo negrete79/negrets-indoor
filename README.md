@@ -43,4 +43,9 @@ Crie antes o repositório vazio em github.com/new (sem README).
 4. Crie o usuário administrador: **Authentication > Users > Add user** > e-mail `onegretth@gmail.com` e uma senha. (Não existe senha no código — o login é pelo Supabase Authentication.)
 5. Depois de trocar as variáveis na Vercel, faça **Deployments > Redeploy** para aplicar.
 
-O link da TV fica assim: `https://negrets-indoor.vercel.app/#/tv/CODIGO` (código gerado no painel, aba TVs/Players). O link é sempre montado com o domínio de produção (`VITE_PUBLIC_URL`), nunca com o domínio de prévia. A TV não precisa de login.
+O link da TV é montado automaticamente com o **domínio de produção real do projeto** (a função `api/publicinfo.js` entrega esse domínio ao painel — funciona mesmo quando você navega num link de prévia). Se quiser fixar manualmente, defina `VITE_PUBLIC_URL` na Vercel.
+
+**Se o link da TV abrir a tela de login da Vercel:**
+1. Nomes `.vercel.app` são globais — um nome genérico como `negrets-indoor.vercel.app` pode pertencer a outra conta. Veja o domínio REAL do seu projeto em **Vercel > Settings > Domains** (o endereço em "Production").
+2. Em **Settings > Deployment Protection**, deixe desligada a proteção (ou restrita a previews) — senão até o link certo pede login da Vercel.
+3. Opcional: fixe o domínio em `VITE_PUBLIC_URL` (Settings > Environment Variables) e faça Redeploy.
