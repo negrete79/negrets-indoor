@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { APP_VERSION } from '../lib/utils';
 import type { Session } from '@supabase/supabase-js';
 import TvsPage from './TvsPage';
 import PlaylistsPage from './PlaylistsPage';
@@ -32,6 +33,7 @@ export default function Panel({ session }: { session: Session }) {
         <button className={'nav-btn' + (tab === 'partners' ? ' on' : '')} onClick={() => setTab('partners')}>{icons.partners} Parceiros</button>
         <div className="sidebar-foot">
           <div className="sidebar-user">{session.user.email}</div>
+          <div className="sidebar-user" style={{ paddingTop: 0 }}>versão {APP_VERSION}</div>
           <button className="btn ghost" onClick={logout}>Sair</button>
         </div>
       </aside>
