@@ -4,6 +4,7 @@ import { hexToRgba, filterCss, pad2 } from '../../lib/utils';
 import YouTubeView from './YouTubeView';
 import WeatherView from './WeatherView';
 import RssView from './RssView';
+import SiteView from './SiteView';
 import BannerView from './BannerView';
 import ZoneLayout from './ZoneLayout';
 import { ClockView } from './ClockView';
@@ -24,6 +25,7 @@ export default function SceneView({ scene, orientation, scenes, onEnded, tickers
     case 'text': return <TextView cfg={cfg} />;
     case 'weather': return <WeatherView cfg={cfg} orientation={orientation} />;
     case 'rss': return <RssView cfg={cfg} onEnded={onEnded} />;
+    case 'site': return <SiteView cfg={cfg} />;
     case 'banner': return <BannerView cfg={cfg} orientation={orientation} />;
     case 'zones': return <ZoneLayout cfg={cfg} orientation={orientation} scenes={scenes} onEnded={onEnded} tickers={tickers} />;
     default: return <div className="zl-empty">Cena vazia</div>;
