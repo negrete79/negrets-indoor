@@ -2,56 +2,7 @@ import { useEffect, useState } from 'react';
 import { SceneConfig, WeatherData, Orientation } from '../../lib/types';
 import { fetchWeather, wmoDesc, wmoKind, wmoIcon } from '../../lib/weather';
 import { ClockView } from './ClockView';
-
-type SkyKind = 'sun' | 'cloud' | 'rain' | 'snow' | 'storm';
-
-// Fundos do tema "ceu animado": mudam conforme o tempo real e o dia/noite.
-const SKY_BG: Record<SkyKind, { day: string; night: string }> = {
-  sun: { day: 'linear-gradient(180deg,#0EA5E9 0%,#7DD3FC 100%)', night: 'linear-gradient(180deg,#0B1220 0%,#1E293B 100%)' },
-  cloud: { day: 'linear-gradient(180deg,#64748B 0%,#94A3B8 100%)', night: 'linear-gradient(180deg,#111827 0%,#334155 100%)' },
-  rain: { day: 'linear-gradient(180deg,#334155 0%,#475569 100%)', night: 'linear-gradient(180deg,#0F172A 0%,#1E293B 100%)' },
-  snow: { day: 'linear-gradient(180deg,#475569 0%,#94A3B8 100%)', night: 'linear-gradient(180deg,#0F172A 0%,#334155 100%)' },
-  storm: { day: 'linear-gradient(180deg,#1E293B 0%,#334155 100%)', night: 'linear-gradient(180deg,#020617 0%,#0F172A 100%)' }
-};
-
-function SkyLayer({ kind, night }: { kind: SkyKind; night: boolean }) {
-  const drops = kind === 'rain' || kind === 'storm' ? [...Array(28)] : null;
-  const flakes = kind === 'snow' ? [...Array(30)] : null;
-  const stars = night ? [...Array(36)] : null;
-  return (
-    <div className="sky-layer" style={{ background: night ? SKY_BG[kind].night : SKY_BG[kind].day }}>
-      {stars && stars.map((_, i) => (
-        <span key={'s' + i} className="sky-star" style={{
-          left: ((i * 37) % 100) + '%', top: ((i * 23) % 55) + '%',
-          width: i % 7 === 0 ? 6 : 4, height: i % 7 === 0 ? 6 : 4,
-          animationDuration: (2 + (i % 5)) + 's', animationDelay: ((i % 7) * 0.3) + 's'
-        }} />
-      ))}
-      {!night && (kind === 'sun' || kind === 'cloud') && (
-        <div className="sky-sun" style={{ top: '7%', right: '9%' }}>{wmoIcon(0, 170)}</div>
-      )}
-      {kind !== 'sun' && [0, 1, 2].map((i) => (
-        <div key={'c' + i} className="sky-cloud" style={{
-          top: (6 + i * 9) + '%', width: (26 + i * 6) + 'vmin', height: (8 + i * 1.5) + 'vmin',
-          opacity: 0.45 + i * 0.15, animationDuration: (60 + i * 25) + 's', animationDelay: (-(i * 20)) + 's'
-        }} />
-      ))}
-      {drops && drops.map((_, i) => (
-        <span key={'d' + i} className="sky-drop" style={{
-          left: ((i * 3.6) % 100) + '%', height: (12 + (i % 4) * 6) + 'px',
-          animationDuration: (0.9 + (i % 6) * 0.15) + 's', animationDelay: ((i % 10) * 0.2) + 's'
-        }} />
-      ))}
-      {flakes && flakes.map((_, i) => (
-        <span key={'f' + i} className="sky-drop" style={{
-          left: ((i * 3.3) % 100) + '%', width: 6, height: 6, borderRadius: '50%',
-          background: 'rgba(255,255,255,.85)', animationDuration: (5 + (i % 6)) + 's', animationDelay: ((i % 8) * 0.6) + 's'
-        }} />
-      ))}
-      {kind === 'storm' && <div className="sky-flash" />}
-    </div>
-  );
-}
+import { SkyLayer, NightLayer, AuroraLayer, SeaLayer, SkyKind } from './SkyLayers';
 
 export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; orientation: Orientation }) {
   const [data, setData] = useState<WeatherData | null>(null);
@@ -93,18 +44,24 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
     );
   }
 
-  const sky = theme === 'ceu';
-  const detailed = theme === 'detalhado';
   const kind = wmoKind(data.code) as SkyKind;
   const night = !data.isDay;
+  const animated = theme === 'ceu' || theme === 'noite' || theme === 'aurora' || theme === 'ondas';
+  const detailed = theme === 'detalhado';
+
+  let sky: JSX.Element | null = null;
+  if (theme === 'ceu') sky = night ? <NightLayer kind={kind} /> : <SkyLayer kind={kind} />;
+  else if (theme === 'noite') sky = <NightLayer kind={kind} always />;
+  else if (theme === 'aurora') sky = <AuroraLayer />;
+  else if (theme === 'ondas') sky = <SeaLayer night={night} />;
 
   return (
-    <div className="wv-root" style={sky ? { background: '#0B1220' } : { background: cfg.bg || 'linear-gradient(160deg,#0F172A,#064E3B)' }}>
-      {sky && <SkyLayer kind={kind} night={night} />}
+    <div className="wv-root" style={animated ? { background: '#0B1220' } : { background: cfg.bg || 'linear-gradient(160deg,#0F172A,#064E3B)' }}>
+      {sky}
       <div
         key={data.updated_at}
         className="wv wv-data-in"
-        style={sky ? { textShadow: '0 2px 14px rgba(0,0,0,.55)' } : undefined}
+        style={animated ? { textShadow: '0 2px 14px rgba(0,0,0,.6)' } : undefined}
       >
         <div className="wv-main">
           <div style={{ display: 'flex', alignItems: 'center', gap: '3vmin' }}>
@@ -126,7 +83,7 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
         </div>
         <div className="wv-fore">
           {data.daily.map((d, i) => (
-            <div className="wv-day" key={d.date} style={sky ? { background: 'rgba(255,255,255,.16)' } : undefined}>
+            <div className="wv-day" key={d.date} style={animated ? { background: 'rgba(10,20,38,.55)' } : undefined}>
               <div>{new Date(d.date + 'T12:00:00').toLocaleDateString('pt-BR', detailed ? { weekday: 'long', day: '2-digit', month: 'short' } : { weekday: 'short' })}</div>
               {wmoIcon(d.code, 56)}
               <div><b>{d.max}°</b> / {d.min}°</div>
