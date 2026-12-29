@@ -225,6 +225,7 @@ a { color: var(--green-d); }
 @keyframes loopSpin { to { transform: rotate(360deg); } }
 
 /* clima */
+.wv-root { position: absolute; inset: 0; overflow: hidden; }
 .wv { position: absolute; inset: 0; display: flex; flex-direction: column; color: #fff; padding: 4vmin; gap: 2vmin; }
 .wv-main { flex: 1; display: flex; align-items: center; gap: 5vmin; min-height: 0; }
 .wv-temp { font-size: 14vmin; font-weight: 900; line-height: 1; }
@@ -236,6 +237,30 @@ a { color: var(--green-d); }
 .wv-clockline { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.15); padding-top: 1.6vmin; }
 .wv-clock { font-size: 6vmin; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wv-date { font-size: 2.6vmin; color: #9CA3AF; text-transform: capitalize; }
+
+/* clima - ceu animado */
+.sky-layer { position: absolute; inset: 0; overflow: hidden; }
+.sky-sun { position: absolute; animation: sunPulse 8s ease-in-out infinite; }
+.sky-cloud { position: absolute; background: rgba(255,255,255,.85); border-radius: 999px; filter: blur(2px); animation-name: cloudDrift; animation-timing-function: linear; animation-iteration-count: infinite; }
+.sky-drop { position: absolute; top: -8%; width: 3px; height: 16px; background: rgba(255,255,255,.5); border-radius: 2px; animation-name: rainFall; animation-timing-function: linear; animation-iteration-count: infinite; }
+.sky-star { position: absolute; background: #fff; border-radius: 50%; animation-name: twinkle; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+.sky-flash { position: absolute; inset: 0; background: rgba(255,255,255,0); animation: stormFlash 7s linear infinite; }
+@keyframes sunPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes cloudDrift { from { transform: translateX(-40vw); } to { transform: translateX(115vw); } }
+@keyframes rainFall { from { transform: translateY(0); } to { transform: translateY(120vh); } }
+@keyframes twinkle { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@keyframes stormFlash { 0%, 92%, 100% { background: rgba(255,255,255,0); } 94% { background: rgba(255,255,255,.22); } 96% { background: rgba(255,255,255,0); } 98% { background: rgba(255,255,255,.16); } }
+@keyframes dataIn { from { opacity: 0; transform: translateY(2vmin); } }
+.wv-data-in { animation: dataIn .8s cubic-bezier(.22,1,.36,1) both; }
+
+/* cena site */
+.site-warn { background: rgba(255,255,255,.06); border: 1px solid rgba(34,197,94,.4); border-radius: 3vmin; padding: 5vmin 7vmin; display: flex; flex-direction: column; align-items: center; gap: 2.2vmin; text-align: center; color: #fff; max-width: 90%; }
+.site-warn-host { font-size: 5vmin; font-weight: 900; word-break: break-all; }
+.site-warn-msg { font-size: 2.8vmin; color: #D1D5DB; }
+.site-warn-reason { font-size: 2vmin; color: #9CA3AF; }
+.site-qr { background: #fff; border-radius: 12px; padding: 10px; width: 26vmin; height: 26vmin; object-fit: contain; }
+.site-warn-url { font-size: 2.2vmin; color: #22C55E; word-break: break-all; }
+.site-warn-hint { font-size: 2vmin; color: #9CA3AF; }
 
 /* rss */
 .rv { position: absolute; inset: 0; display: flex; color: #fff; }
