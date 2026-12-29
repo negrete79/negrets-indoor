@@ -3,7 +3,7 @@ import { supabase, genCode } from '../lib/supabase';
 import { getUser, Pencil, Trash } from './ui';
 import { Modal, Field, Toggle } from './ui';
 import { Tv, Playlist, Orientation } from '../lib/types';
-import { isOnline, timeAgo, copyText } from '../lib/utils';
+import { isOnline, timeAgo, copyText, tvLink } from '../lib/utils';
 
 export default function TvsPage() {
   const [tvs, setTvs] = useState<Tv[]>([]);
@@ -72,7 +72,7 @@ export default function TvsPage() {
   }
 
   async function copyLink(tv: Tv) {
-    const link = `${window.location.origin}/#/tv/${tv.code}`;
+    const link = tvLink(tv.code);
     await copyText(link);
     setCopied(tv.id);
     setTimeout(() => setCopied(''), 2000);
@@ -102,7 +102,7 @@ export default function TvsPage() {
                 </span>
               </div>
               <div className="tv-code">{tv.code}</div>
-              <div className="tv-link">{`${window.location.origin}/#/tv/${tv.code}`}</div>
+              <div className="tv-link">{tvLink(tv.code)}</div>
               <div className="muted">Visto {timeAgo(tv.last_seen)}</div>
               <div className="field" style={{ margin: 0 }}>
                 <label>Playlist</label>
@@ -118,7 +118,7 @@ export default function TvsPage() {
                 </div>
               </div>
               <div className="row" style={{ marginTop: 'auto' }}>
-                <a className="btn small" href={`#/tv/${tv.code}`} target="_blank" rel="noreferrer">Abrir TV</a>
+                <a className="btn small" href={tvLink(tv.code)} target="_blank" rel="noreferrer">Abrir TV</a>
                 <button className="btn ghost small" onClick={() => copyLink(tv)}>{copied === tv.id ? 'Copiado!' : 'Copiar link'}</button>
                 <span className="grow" />
                 <button className="icon-btn" title="Renomear" onClick={() => rename(tv)}><Pencil /></button>
