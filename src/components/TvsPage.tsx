@@ -3,7 +3,7 @@ import { supabase, genCode } from '../lib/supabase';
 import { getUser, Pencil, Trash } from './ui';
 import { Modal, Field, Toggle } from './ui';
 import { Tv, Playlist, Orientation } from '../lib/types';
-import { isOnline, timeAgo, copyText, tvLink } from '../lib/utils';
+import { isOnline, timeAgo, copyText, tvLink, getTvBase, resolveTvBaseFromServer } from '../lib/utils';
 
 export default function TvsPage() {
   const [tvs, setTvs] = useState<Tv[]>([]);
@@ -15,9 +15,12 @@ export default function TvsPage() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
   const [tick, setTick] = useState(0);
+  const [tvBase, setTvBaseState] = useState(getTvBase());
 
   useEffect(() => {
     load();
+    // descobre o dominio de producao real (o painel pode estar num preview da Vercel)
+    resolveTvBaseFromServer().then((base) => setTvBaseState(base));
     const ch = supabase.channel('panel-tvs')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tvs' }, () => load())
       .subscribe();
@@ -93,7 +96,7 @@ export default function TvsPage() {
       ) : (
         <div className="grid-cards">
           {tvs.map((tv) => (
-            <div className="card tv-card" key={tv.id} data-tick={tick}>
+            <div className="card tv-card" key={tv.id} data-tick={tick} data-base={tvBase}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <b style={{ fontSize: 16 }}>{tv.name}</b>
                 <span className="chip" style={isOnline(tv.last_seen) ? {} : { background: '#F3F4F6', color: 'var(--gray)' }}>

@@ -411,10 +411,10 @@ function WeatherForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
           <input className="input" value={cfg.weather_city || ''} onChange={(e) => patch({ weather_city: e.target.value })} placeholder="Ex.: São Paulo, SP" />
         </Field>
       )}
-      <Field label="Tema" hint="Céu animado muda o fundo conforme o tempo real (sol, nuvens, chuva, noite). Minimalista mostra só o número grande.">
+      <Field label="Tema" hint="Céu animado acompanha o tempo real e, quando escurece, vira noite estrelada com lua, montanhas e estrelas cadentes. Noite, Aurora e Ondas são cenas sempre animadas; Minimalista mostra só o número grande.">
         <div className="seg">
           {([
-            ['padrao', 'Padrão'], ['ceu', 'Céu animado'], ['minimalista', 'Minimalista'], ['detalhado', 'Detalhado']
+            ['padrao', 'Padrão'], ['ceu', 'Céu animado'], ['noite', 'Noite estrelada'], ['aurora', 'Aurora'], ['ondas', 'Ondas do mar'], ['minimalista', 'Mínimo'], ['detalhado', 'Detalhado']
           ] as Array<[string, string]>).map(([v, l]) => (
             <button key={v} className={(cfg.weather_theme || 'padrao') === v ? 'on' : ''} onClick={() => patch({ weather_theme: v as any })}>{l}</button>
           ))}
