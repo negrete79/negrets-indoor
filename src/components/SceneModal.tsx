@@ -3,7 +3,7 @@ import { Scene, SceneType, SceneConfig, newSceneConfig, FONTS, ANIMS_IN, ANIMS_O
 import { ytId, ytMeta, ytDuration } from '../lib/youtube';
 import { readMediaDuration } from '../lib/supabase';
 import { fetchWeather } from '../lib/weather';
-import { fetchRss } from '../lib/rss';
+import { testRss } from '../lib/rss';
 import { Modal, Field, Toggle, RangeRow, UploadField } from './ui';
 import { isImageFile } from '../lib/supabase';
 import { uid } from '../lib/utils';
@@ -62,7 +62,15 @@ export default function SceneModal({ playlistId, initial, scenes, onClose, onSav
   }
 
   return (
-    <Modal title={isNew ? 'Nova cena' : 'Editar cena'} onClose={onClose} wide>
+    <Modal title={isNew ? 'Nova cena' : 'Editar cena'} onClose={onClose} wide footer={
+      !type ? undefined : (
+        <>
+          <button className="btn ghost" onClick={() => (isNew ? setType(null) : onClose())}>{isNew ? 'Voltar' : 'Cancelar'}</button>
+          <span className="grow" />
+          <button className="btn" onClick={finish}>{isNew ? 'Adicionar cena' : 'Salvar alterações'}</button>
+        </>
+      )
+    }>
       {!type ? (
         <div className="type-grid">
           {TYPES.map((t) => (
@@ -101,12 +109,6 @@ export default function SceneModal({ playlistId, initial, scenes, onClose, onSav
           {type === 'zones' && <ZonesEditor cfg={cfg} patch={patch} playlistId={playlistId} scenes={scenes.filter((s) => s.id !== initial?.id)} />}
 
           <AnimForm cfg={cfg} patch={patch} />
-
-          <div className="row" style={{ marginTop: 18 }}>
-            <button className="btn ghost" onClick={() => (isNew ? setType(null) : onClose())}>{isNew ? 'Voltar' : 'Cancelar'}</button>
-            <span className="grow" />
-            <button className="btn" onClick={finish}>{isNew ? 'Adicionar cena' : 'Salvar alterações'}</button>
-          </div>
         </>
       )}
     </Modal>
@@ -422,20 +424,22 @@ function WeatherForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
 
 function RssForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneConfig>) => void }) {
   const [testing, setTesting] = useState(false);
-  const [result, setResult] = useState('');
+  const [results, setResults] = useState<Array<{ url: string; ok: boolean; count: number; error: string }>>([]);
 
   async function runTest() {
-    setTesting(true); setResult('');
+    setTesting(true); setResults([]);
     try {
-      const items = await fetchRss(cfg.rss_url || '');
-      setResult(items.length ? `OK - ${items.length} notícias encontradas. Primeira: "${items[0].title.slice(0, 80)}"` : 'Feed carregou, mas sem notícias.');
-    } catch (e: any) { setResult('Falhou: ' + (e.message || 'erro')); }
+      const res = await testRss(cfg.rss_url || '');
+      setResults(res);
+    } catch (e: any) {
+      setResults([{ url: cfg.rss_url || '', ok: false, count: 0, error: e.message || 'falhou' }]);
+    }
     setTesting(false);
   }
 
   return (
     <>
-      <Field label="Link do feed RSS" hint="Cole o endereço do feed de notícias (ex.: https://site.com/rss)">
+      <Field label="Link do feed RSS" hint="Aceita vários feeds separados por ; — de 4 em 4 manchetes de cada, misturadas. Ex.: https://site.com/rss;https://outro.com/feed">
         <input className="input" value={cfg.rss_url || ''} onChange={(e) => patch({ rss_url: e.target.value })} placeholder="https://g1.globo.com/rss/g1/" />
       </Field>
       <div className="row" style={{ marginBottom: 14 }}>
@@ -448,9 +452,13 @@ function RssForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneCon
           <input className="input" type="number" min={3} max={120} value={cfg.rss_rotate ?? 12} onChange={(e) => patch({ rss_rotate: Math.max(3, Number(e.target.value) || 12) })} />
         </div>
       </div>
-      <div className="hint" style={{ marginBottom: 12 }}>Mostra manchete, foto e fonte, trocando automaticamente. Atualiza sozinho a cada 10 minutos.</div>
+      <div className="hint" style={{ marginBottom: 12 }}>Mostra manchete, foto e fonte, trocando automaticamente. Atualiza sozinho a cada 10 minutos; se a internet falhar, usa as últimas manchetes salvas na TV.</div>
       <button className="btn ghost" onClick={runTest} disabled={testing || !cfg.rss_url}>{testing ? 'Testando...' : 'Testar feed agora'}</button>
-      {result && <div className={result.startsWith('OK') ? 'ok-msg' : 'err-msg'} style={{ marginTop: 10 }}>{result}</div>}
+      {results.map((r, i) => (
+        <div key={r.url || i} className={r.ok ? 'ok-msg' : 'err-msg'} style={{ marginTop: 10 }}>
+          {r.ok ? `OK - ${r.url}: ${r.count} manchetes encontradas` : `${r.url || 'Feed'}: ${r.error}`}
+        </div>
+      ))}
     </>
   );
 }

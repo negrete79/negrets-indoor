@@ -82,7 +82,13 @@ export default function PartnersPage() {
       ))}
 
       {editing && (
-        <Modal title={editing.id ? 'Editar parceiro' : 'Novo parceiro'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? 'Editar parceiro' : 'Novo parceiro'} onClose={() => setEditing(null)} footer={
+          <>
+            <button className="btn ghost" onClick={() => setEditing(null)}>Cancelar</button>
+            <span className="grow" />
+            <button className="btn" disabled={busy || !editing.name?.trim()} onClick={save}>{busy ? 'Salvando...' : 'Salvar parceiro'}</button>
+          </>
+        }>
           <Field label="Nome do parceiro">
             <input className="input" value={editing.name || ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Padaria Central" />
           </Field>
@@ -116,7 +122,6 @@ export default function PartnersPage() {
             <span className="muted">Ativo</span>
             <Toggle on={editing.active ?? true} onChange={(v) => setEditing({ ...editing, active: v })} />
           </div>
-          <button className="btn block" disabled={busy || !editing.name?.trim()} onClick={save}>{busy ? 'Salvando...' : 'Salvar parceiro'}</button>
         </Modal>
       )}
     </>

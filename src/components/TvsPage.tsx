@@ -45,7 +45,7 @@ export default function TvsPage() {
       const { error } = await supabase.from('tvs').insert({
         user_id: user, name: newName.trim(), code, orientation: newOri, last_seen: null
       });
-      ok = !error; if (error) alert(error.message);
+      ok = !error;
     }
     setBusy(false);
     setCreating(false);
@@ -130,7 +130,13 @@ export default function TvsPage() {
       )}
 
       {creating && (
-        <Modal title="Nova TV" onClose={() => setCreating(false)}>
+        <Modal title="Nova TV" onClose={() => setCreating(false)} footer={
+          <>
+            <button className="btn ghost" onClick={() => setCreating(false)}>Cancelar</button>
+            <span className="grow" />
+            <button className="btn" disabled={busy || !newName.trim()} onClick={create}>{busy ? 'Criando...' : 'Criar TV'}</button>
+          </>
+        }>
           <Field label="Nome da TV" hint="Ex.: TV Recepção, Totem Caixa 2">
             <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="TV Recepção" autoFocus />
           </Field>
@@ -140,7 +146,6 @@ export default function TvsPage() {
               <button className={newOri === 'portrait' ? 'on' : ''} onClick={() => setNewOri('portrait')}>Totem 9:16</button>
             </div>
           </Field>
-          <button className="btn block" disabled={busy || !newName.trim()} onClick={create}>{busy ? 'Criando...' : 'Criar TV'}</button>
         </Modal>
       )}
     </>

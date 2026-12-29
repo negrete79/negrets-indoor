@@ -2,7 +2,7 @@ import React, { ErrorInfo, ReactNode, useState } from 'react';
 import { uid } from '../lib/utils';
 import { supabase, uploadMedia } from '../lib/supabase';
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return (
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={'modal' + (wide ? ' wide' : '')}>
@@ -10,7 +10,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
           <h3>{title}</h3>
           <button className="x-btn" onClick={onClose} aria-label="Fechar">✕</button>
         </div>
-        {children}
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>
   );

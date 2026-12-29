@@ -1,36 +1,65 @@
 import { useState } from 'react';
 import { Ticker, FONTS } from '../lib/types';
 import { fetchWeather, weatherTickerText } from '../lib/weather';
-import { fetchRss } from '../lib/rss';
+import { testRss } from '../lib/rss';
 import { Modal, Field, Toggle, RangeRow } from './ui';
+import TickerBar, { TICKER_TEMPLATES, templateDefaults } from './tv/TickerBar';
 
 export default function TickerModal({ initial, onClose, onSave }: {
   initial: Partial<Ticker>; onClose: () => void; onSave: (t: Partial<Ticker>) => void;
 }) {
   const [t, setT] = useState<Partial<Ticker>>(initial);
   const [test, setTest] = useState('');
+  const [testErr, setTestErr] = useState('');
   const set = (p: Partial<Ticker>) => setT({ ...t, ...p });
 
   async function runTest() {
-    setTest('');
+    setTest(''); setTestErr('');
     try {
       if (t.source === 'rss') {
-        // usa o feed da primeira cena RSS da playlist como amostra
-        const items = await fetchRss(t.text || '');
-        setTest(`RSS configurado manualmente. A TV usará o feed das cenas RSS: ${items.length ? items[0].title.slice(0, 60) : ''}`);
+        const res = await testRss(t.text || '');
+        const lines = res.map((r) => `${r.url}: ${r.ok ? r.count + ' manchetes' : r.error}`).join('\n');
+        setTest('Resultado por feed:\n' + lines);
       } else if (t.source === 'weather') {
         const w = await fetchWeather('ip', '');
-        setTest(weatherTickerText(w).slice(0, 120));
+        setTest(weatherTickerText(w).slice(0, 140));
       } else setTest('Letreiro manual: será exibido o texto digitado.');
-    } catch (e: any) { setTest('Aviso: ' + (e.message || 'erro') + ' - o letreiro segue funcionando com o que houver.'); }
+    } catch (e: any) { setTestErr(e.message || 'erro ao testar'); }
   }
 
-  const bg = t.bg_color || '#111827';
+  function pickTemplate(v: string) {
+    set({ template: v, ...templateDefaults(v) });
+  }
+
+  const fakeTicker = { ...t, id: 'preview', playlist_id: null, template: t.template || 'classico' } as Ticker;
+  const sample = t.source === 'manual'
+    ? (t.text || 'Bem-vindo! Confira as ofertas de hoje.')
+    : t.source === 'rss'
+      ? 'Manchete 1  •  Manchete 2  •  Manchete 3  •  Manchete 4  •  Manchete 5'
+      : 'São Paulo: 27°C  •  Sensação 29°C  •  Umidade 60%  •  Vento 12 km/h';
+
+  const tpl = t.template || 'classico';
 
   return (
-    <Modal title={t.id ? 'Editar letreiro' : 'Novo letreiro'} onClose={onClose} wide>
+    <Modal title={t.id ? 'Editar letreiro' : 'Novo letreiro'} onClose={onClose} wide footer={
+      <>
+        <button className="btn ghost" onClick={onClose}>Cancelar</button>
+        <span className="grow" />
+        <button className="btn" onClick={() => onSave(t)}>Salvar letreiro</button>
+      </>
+    }>
       <div className="editor-split">
         <div>
+          <Field label="Modelo" hint="Depois de escolher, você pode ajustar cores, posição, velocidade e fonte à vontade.">
+            <div className="tpl-grid">
+              {TICKER_TEMPLATES.map((tp) => (
+                <button key={tp.v} className={'tpl-opt' + (tpl === tp.v ? ' on' : '')} onClick={() => pickTemplate(tp.v)}>
+                  <b>{tp.label}</b>
+                  <span className="hint">{tp.desc}</span>
+                </button>
+              ))}
+            </div>
+          </Field>
           <Field label="Conteúdo">
             <div className="seg">
               <button className={(t.source || 'manual') === 'manual' ? 'on' : ''} onClick={() => set({ source: 'manual' })}>Texto digitado</button>
@@ -44,7 +73,7 @@ export default function TickerModal({ initial, onClose, onSave }: {
             </Field>
           )}
           {t.source === 'rss' && (
-            <Field label="Feed do letreiro" hint="Cole aqui o link RSS só para o letreiro (independente das cenas)">
+            <Field label="Feed do letreiro" hint="Cole aqui o link RSS só para o letreiro (aceita vários separados por ;) — independente das cenas">
               <input className="input" value={t.text || ''} onChange={(e) => set({ text: e.target.value })} placeholder="https://g1.globo.com/rss/g1/" />
             </Field>
           )}
@@ -65,9 +94,9 @@ export default function TickerModal({ initial, onClose, onSave }: {
               <label>Posição</label>
               <div className="seg">
                 <button className={(t.pos || 'bottom') === 'top' ? 'on' : ''} onClick={() => set({ pos: 'top' })}>Topo</button>
-                <button className={(t.pos || 'bottom') === 'bottom' ? 'on' : ''} onClick={() => set({ pos: 'bottom' })}>Base</button>
-                <button className={t.pos === 'left' ? 'on' : ''} onClick={() => set({ pos: 'left' })}>Lateral</button>
-                <button className={t.pos === 'right' ? 'on' : ''} onClick={() => set({ pos: 'right' })}>Lateral</button>
+                <button className={(t.pos || 'bottom') === 'bottom' ? 'on' : ''} onClick={() => set({ pos: 'bottom' })}>Rodapé</button>
+                <button className={t.pos === 'left' ? 'on' : ''} onClick={() => set({ pos: 'left' })}>Lateral esq</button>
+                <button className={t.pos === 'right' ? 'on' : ''} onClick={() => set({ pos: 'right' })}>Lateral dir</button>
               </div>
             </div>
           </div>
@@ -88,7 +117,7 @@ export default function TickerModal({ initial, onClose, onSave }: {
             </div>
             <div className="field" style={{ margin: 0 }}>
               <label>Cor do fundo</label>
-              <input className="color-in" type="color" value={bg} onChange={(e) => set({ bg_color: e.target.value })} />
+              <input className="color-in" type="color" value={t.bg_color || '#111827'} onChange={(e) => set({ bg_color: e.target.value })} />
             </div>
             <div className="field" style={{ width: 120, margin: 0 }}>
               <label>Separador</label>
@@ -106,35 +135,18 @@ export default function TickerModal({ initial, onClose, onSave }: {
             <Toggle on={t.active ?? true} onChange={(v) => set({ active: v })} />
           </div>
           <button className="btn ghost" onClick={runTest}>Testar conteúdo</button>
-          {test && <div className="ok-msg" style={{ marginTop: 10 }}>{test}</div>}
+          {test && <div className="ok-msg" style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}>{test}</div>}
+          {testErr && <div className="err-msg" style={{ marginTop: 10 }}>{testErr}</div>}
         </div>
 
         <div>
-          <div className="card-title">Prévia</div>
-          <div style={{ position: 'relative', height: 160, background: '#000', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{
-              position: 'absolute', left: 0, right: 0, top: (t.pos || 'bottom') === 'top' ? 0 : undefined,
-              bottom: (t.pos || 'bottom') === 'bottom' ? 0 : undefined,
-              height: Math.max(28, Math.round((t.font_size ?? 42) * 0.5 + 24)),
-              background: `rgba(${parseInt(bg.slice(1, 3), 16)},${parseInt(bg.slice(3, 5), 16)},${parseInt(bg.slice(5, 7), 16)},${(t.bg_opacity ?? 70) / 100})`,
-              transform: `rotate(${t.angle ?? 0}deg)`,
-              display: 'flex', alignItems: 'center', overflow: 'hidden'
-            }}>
-              <div style={{
-                fontFamily: `'${t.font_family || 'Inter'}', sans-serif`, fontSize: Math.min(22, (t.font_size ?? 42) / 2),
-                color: t.color || '#fff', whiteSpace: 'nowrap', fontWeight: 700
-              }}>
-                {((t.source === 'manual' ? t.text : t.source === 'rss' ? 'Manchete 1  •  Manchete 2  •  Manchete 3' : 'São Paulo: 27°C  •  Sensação 29°C  •  Umidade 60%') + (t.separator || '  •  ')).repeat(3)}
-              </div>
-            </div>
+          <div className="card-title">Prévia ao vivo</div>
+          <div style={{ position: 'relative', height: 170, background: 'linear-gradient(160deg,#0F172A,#064E3B)', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,.25)', fontSize: 12, fontWeight: 700, letterSpacing: 2 }}>CENA DA TV</div>
+            <TickerBar ticker={fakeTicker} text={sample} preview />
           </div>
-          <div className="hint" style={{ marginTop: 8 }}>A velocidade real e o rolar contínuo são aplicados na TV.</div>
+          <div className="hint" style={{ marginTop: 8 }}>Esta prévia usa o mesmo componente exibido na TV: posição, ângulo, modelo e cores aparecem como vão rodar.</div>
         </div>
-      </div>
-
-      <div className="row" style={{ marginTop: 18 }}>
-        <span className="grow" />
-        <button className="btn" onClick={() => onSave(t)}>Salvar letreiro</button>
       </div>
     </Modal>
   );

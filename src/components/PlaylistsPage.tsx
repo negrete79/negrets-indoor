@@ -210,7 +210,7 @@ export default function PlaylistsPage() {
               <div className="card" style={{ marginTop: 26 }}>
                 <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
                   <div className="card-title" style={{ margin: 0 }}>Letreiros desta playlist</div>
-                  <button className="btn small" onClick={() => setTickerEdit({ text: '', source: 'manual', direction: 'left', pos: 'bottom', angle: 0, speed: 80, font_family: 'Inter', font_size: 42, color: '#FFFFFF', bg_color: '#111827', bg_opacity: 70, separator: '  •  ', overlay: false, active: true })}>Novo letreiro</button>
+                  <button className="btn small" onClick={() => setTickerEdit({ text: '', source: 'manual', direction: 'left', pos: 'bottom', angle: 0, speed: 80, font_family: 'Inter', font_size: 42, color: '#FFFFFF', bg_color: '#111827', bg_opacity: 70, separator: '  •  ', overlay: false, active: true, template: 'classico' })}>Novo letreiro</button>
                 </div>
                 {tickers.length === 0 && <div className="empty" style={{ padding: 16 }}>Nenhum letreiro. Adicione um letreiro fixo por cima de todas as cenas.</div>}
                 {tickers.map((t) => (

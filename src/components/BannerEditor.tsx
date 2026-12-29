@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BannerDoc, BannerItem, FONTS } from '../lib/types';
 import { uid, clamp } from '../lib/utils';
 import { Field, RangeRow, UploadField } from './ui';
@@ -76,6 +76,22 @@ export default function BannerEditor({ doc, onChange }: { doc?: BannerDoc; onCha
   const [selId, setSelId] = useState<string | null>(null);
   const [scale, setScale] = useState(0.5);
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null);
+  // auto-ajuste: a previa sempre cabe na largura disponivel (inclusive celular)
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [frameW, setFrameW] = useState(0);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setFrameW(el.clientWidth));
+    ro.observe(el);
+    setFrameW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    if (frameW > 0) setScale(clamp((frameW - 8) / d.w, 0.08, 1));
+  }, [frameW, d.w, d.h]);
+  const fitScale = frameW > 0 ? clamp((frameW - 8) / d.w, 0.08, 1) : 0.5;
+  const shown = frameW > 0 ? Math.min(scale, fitScale) : scale;
 
   function commit(next: BannerDoc) { setD(next); onChange(next); }
   const patch = (p: Partial<BannerDoc>) => commit({ ...d, ...p });
@@ -119,14 +135,14 @@ export default function BannerEditor({ doc, onChange }: { doc?: BannerDoc; onCha
     e.stopPropagation();
     setSelId(it.id);
     const rect = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
-    dragRef.current = { id: it.id, dx: (e.clientX - rect.left) / scale - it.x, dy: (e.clientY - rect.top) / scale - it.y };
+    dragRef.current = { id: it.id, dx: (e.clientX - rect.left) / shown - it.x, dy: (e.clientY - rect.top) / shown - it.y };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
   function onPointerMove(e: React.PointerEvent) {
     if (!dragRef.current) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = clamp((e.clientX - rect.left) / scale - dragRef.current.dx, -d.w, d.w);
-    const y = clamp((e.clientY - rect.top) / scale - dragRef.current.dy, -d.h, d.h);
+    const x = clamp((e.clientX - rect.left) / shown - dragRef.current.dx, -d.w, d.w);
+    const y = clamp((e.clientY - rect.top) / shown - dragRef.current.dy, -d.h, d.h);
     upd(dragRef.current.id, { x: Math.round(x), y: Math.round(y) });
   }
   function onPointerUp() { dragRef.current = null; }
@@ -151,9 +167,10 @@ export default function BannerEditor({ doc, onChange }: { doc?: BannerDoc; onCha
             <button className={d.w === 1080 && d.h === 1080 ? 'on' : ''} onClick={() => patch({ w: 1080, h: 1080 })}>1080x1080</button>
           </div>
         </div>
-        <div className="canvas-frame" style={{ width: '100%', maxWidth: Math.round(d.w * scale), margin: '0 auto' }}>
-          <div className="canvas-inner"
-            style={{ width: d.w, height: d.h, transform: `scale(${scale})`, background: bgCss }}
+        <div ref={wrapRef} style={{ width: '100%' }}>
+          <div className="canvas-frame" style={{ width: Math.round(d.w * shown), height: Math.round(d.h * shown), margin: '0 auto' }}>
+            <div className="canvas-inner"
+              style={{ width: d.w, height: d.h, transform: `scale(${shown})`, background: bgCss }}
             onPointerMove={onPointerMove} onPointerUp={onPointerUp}
             onPointerDown={(e) => { e.stopPropagation(); setSelId(null); }}>
             {d.items.map((it) => (
@@ -197,11 +214,13 @@ export default function BannerEditor({ doc, onChange }: { doc?: BannerDoc; onCha
                 )}
               </div>
             ))}
+            </div>
           </div>
         </div>
         <div className="row" style={{ marginTop: 10, justifyContent: 'center' }}>
           <span className="muted">Zoom</span>
-          <input type="range" min={0.15} max={0.9} step={0.05} value={scale} onChange={(e) => setScale(Number(e.target.value))} style={{ width: 160 }} />
+          <input type="range" min={0.08} max={Math.max(0.08, fitScale)} step={0.01} value={shown} onChange={(e) => setScale(Number(e.target.value))} style={{ width: 140, maxWidth: '40vw' }} />
+          <span className="range-val">{Math.round(shown * 100)}%</span>
           <button className="btn ghost small" onClick={dupSel} disabled={!sel}>Duplicar</button>
           <button className="btn ghost small" onClick={() => moveLayer(1)} disabled={!sel}>Trazer à frente</button>
           <button className="btn ghost small" onClick={() => moveLayer(-1)} disabled={!sel}>Enviar atrás</button>
