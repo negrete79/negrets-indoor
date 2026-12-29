@@ -27,6 +27,7 @@ Crie antes o repositório vazio em github.com/new (sem README).
 |---|---|
 | `VITE_SUPABASE_URL` | URL do seu projeto Supabase (ex.: `https://xxxx.supabase.co`) |
 | `VITE_SUPABASE_ANON_KEY` | Chave anônima pública do Supabase |
+| `VITE_PUBLIC_URL` | Domínio de produção usado nos links das TVs (padrão: `https://negrets-indoor.vercel.app`) |
 
 5. Clique em **Deploy**. Pronto.
 
@@ -42,4 +43,4 @@ Crie antes o repositório vazio em github.com/new (sem README).
 4. Crie o usuário administrador: **Authentication > Users > Add user** > e-mail `onegretth@gmail.com` e uma senha. (Não existe senha no código — o login é pelo Supabase Authentication.)
 5. Depois de trocar as variáveis na Vercel, faça **Deployments > Redeploy** para aplicar.
 
-O link da TV fica assim: `https://seu-app.vercel.app/#/tv/CODIGO` (código gerado no painel, aba TVs/Players). A TV não precisa de login.
+O link da TV fica assim: `https://negrets-indoor.vercel.app/#/tv/CODIGO` (código gerado no painel, aba TVs/Players). O link é sempre montado com o domínio de produção (`VITE_PUBLIC_URL`), nunca com o domínio de prévia. A TV não precisa de login.
