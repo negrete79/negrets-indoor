@@ -1,5 +1,5 @@
 export type SceneType = 'youtube' | 'video' | 'image' | 'text' | 'weather' | 'rss' | 'site' | 'banner' | 'zones';
-export type WeatherTheme = 'padrao' | 'ceu' | 'minimalista' | 'detalhado';
+export type WeatherTheme = 'padrao' | 'ceu' | 'noite' | 'aurora' | 'ondas' | 'minimalista' | 'detalhado';
 export type Orientation = 'landscape' | 'portrait';
 export type Priority = 'padrao' | 'destaque' | 'premium';
 

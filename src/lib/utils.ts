@@ -7,14 +7,53 @@ export function cls(...parts: Array<string | false | null | undefined>): string 
 // Dominio de PRODUCAO para montar os links das TVs.
 // NUNCA usar window.location.origin: o painel pode estar aberto no dominio de
 // pre-visualizacao da Vercel (negrets-indoor-xxxx-....vercel.app), que e outro
-// ambiente. A TV precisa abrir no dominio de producao.
+// ambiente — e dominios .vercel.app sao globais, entao um nome generico como
+// "negrets-indoor.vercel.app" pode pertencer a outra conta (e pedir login da
+// Vercel). A base correta vem de /api/publicinfo (VERCEL_PROJECT_PRODUCTION_URL,
+// fornecida pela propria Vercel) e pode ser fixada em VITE_PUBLIC_URL.
 const ENV_PUBLIC_URL = String((import.meta as any).env?.VITE_PUBLIC_URL || '').trim();
 const FIXED_PRODUCTION_URL = 'https://negrets-indoor.vercel.app';
 
 export const PUBLIC_URL: string = (ENV_PUBLIC_URL || FIXED_PRODUCTION_URL).replace(/\/+$/, '');
 
+let tvBase: string = PUBLIC_URL;
+
+export function getTvBase(): string {
+  return tvBase;
+}
+
+export function setTvBase(url: string) {
+  const clean = String(url || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  if (clean) tvBase = 'https://' + clean;
+}
+
+export function normalizeHttpUrl(url: string): string {
+  let s = String(url || '').trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  return s;
+}
+
+// Pergunta ao proprio deployment (funciona em qualquer dominio, inclusive
+// preview) qual e o dominio de producao real do projeto. Se o endpoint nao
+// existir (ex.: ambiente local sem funcoes), mantem a base atual.
+export async function resolveTvBaseFromServer(): Promise<string> {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch('/api/publicinfo', { signal: ctl.signal });
+    clearTimeout(timer);
+    if (!r.ok) return tvBase;
+    const d = await r.json();
+    if (d && d.publicUrl && normalizeHttpUrl(d.publicUrl)) {
+      setTvBase(normalizeHttpUrl(d.publicUrl));
+    }
+  } catch { /* mantem a base atual */ }
+  return tvBase;
+}
+
 export function tvLink(code: string): string {
-  return `${PUBLIC_URL}/#/tv/${code}`;
+  return `${tvBase}/#/tv/${code}`;
 }
 
 export function uid(): string {
