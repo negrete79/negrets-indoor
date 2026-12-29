@@ -2,6 +2,9 @@ export function cls(...parts: Array<string | false | null | undefined>): string 
   return parts.filter(Boolean).join(' ');
 }
 
+// Versao exibida no painel: se o numero nao aparecer, o deploy esta antigo.
+export const APP_VERSION = '1.3.0';
+
 // ---------- Link publico das TVs ----------
 
 // Dominio de PRODUCAO para montar os links das TVs.
