@@ -23,7 +23,7 @@ export default function SceneView({ scene, orientation, scenes, onEnded, tickers
     case 'image': return <ImageView cfg={cfg} />;
     case 'text': return <TextView cfg={cfg} />;
     case 'weather': return <WeatherView cfg={cfg} orientation={orientation} />;
-    case 'rss': return <RssView cfg={cfg} />;
+    case 'rss': return <RssView cfg={cfg} onEnded={onEnded} />;
     case 'banner': return <BannerView cfg={cfg} orientation={orientation} />;
     case 'zones': return <ZoneLayout cfg={cfg} orientation={orientation} scenes={scenes} onEnded={onEnded} tickers={tickers} />;
     default: return <div className="zl-empty">Cena vazia</div>;

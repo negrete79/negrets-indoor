@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { SceneConfig } from '../../lib/types';
 import { loadYT } from '../../lib/youtube';
 
+// Regras de avanco:
+// - ENDED (terminou) avanca sempre;
+// - fim configurado (cfg.end) avanca ao alcancar;
+// - o tempo configurado na cena e aplicado pelo TVPlayer (timer) e vale
+//   mesmo que o video seja mais longo;
+// - video indisponivel/privado (onError) pula para a proxima cena;
+// - video que trava sem progresso por 45s tambem pula.
 export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnded: () => void }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<any>(null);
   const [blocked, setBlocked] = useState(false);
   const endedRef = useRef(false);
   const everPlayedRef = useRef(false);
+  const realDurRef = useRef(0);
 
   const vid = cfg.video_id;
 
@@ -17,6 +25,7 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
     let watch: any = null;
     endedRef.current = false;
     everPlayedRef.current = false;
+    realDurRef.current = 0;
     // div novo a cada montagem: a API do YouTube substitui o elemento por um iframe
     const host = document.createElement('div');
     host.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
@@ -33,7 +42,7 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
       const start = Math.max(0, cfg.start || 0);
       const end = Math.max(0, cfg.end || 0);
       playerRef.current = new YT.Player(host, {
-        width: '1920', height: '1080', videoId: vid,
+        videoId: vid,
         playerVars: {
           autoplay: 1,
           mute: (cfg.mute ?? true) ? 1 : 0,
@@ -44,7 +53,7 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
           fs: 0,
           playsinline: 1,
           start,
-          loop: 0, vq: 'hd1080'
+          loop: 0
         },
         events: {
           onReady: (e: any) => {
@@ -53,33 +62,55 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
               e.target.seekTo(start, true);
               e.target.playVideo();
             } catch { /* segue */ }
+            let lastT = -1;
+            let stallMs = 0;
             watch = setInterval(() => {
               try {
                 const p = playerRef.current;
                 if (!p?.getCurrentTime) return;
                 const t = p.getCurrentTime();
                 const st = p.getPlayerState();
-                if (st === 1) everPlayedRef.current = true;
-                if (!everPlayedRef.current && t === 0 && (cfg.mute ?? true)) {
-                  // tenta de novo: alguns navegadores bloqueiam
-                  setBlocked(true);
+                if (st === 1) {
+                  everPlayedRef.current = true;
+                  setBlocked(false);
+                  const d = p.getDuration();
+                  if (d > 0 && !realDurRef.current) realDurRef.current = d;
+                  // travou sem avancar? (rede/CDN) nao prende a playlist
+                  if (Math.abs(t - lastT) < 0.05) {
+                    stallMs += 700;
+                    if (stallMs > 45000) finish();
+                  } else {
+                    stallMs = 0;
+                  }
+                  lastT = t;
                 }
                 if (end > start && t >= end) finish();
               } catch { /* segue */ }
             }, 700);
           },
           onStateChange: (e: any) => {
-            const ENDED = (window as any).YT?.PlayerState?.ENDED ?? 0;
-            if (e.data === ENDED) finish();
-            if (e.data === 1) everPlayedRef.current = true;
+            const YTST = (window as any).YT?.PlayerState || {};
+            if (e.data === 1) {
+              everPlayedRef.current = true;
+              try {
+                const d = e.target.getDuration();
+                if (d > 0 && !realDurRef.current) realDurRef.current = d;
+              } catch { /* segue */ }
+            }
+            if (e.data === YTST.ENDED) finish();
           },
-          onError: () => finish()
+          onError: () => finish() // video privado/indisponivel/removido: pula
         }
       });
     }).catch(() => finish());
 
-    // rede de seguranca: se nunca tocou em 25s, pula a cena
-    const watchdog = setTimeout(() => { if (!everPlayedRef.current) finish(); }, 25000);
+    // se nunca comecou a tocar, nao prende a playlist
+    const watchdog = setTimeout(() => {
+      if (!everPlayedRef.current) {
+        setBlocked(true);
+        finish();
+      }
+    }, 25000);
 
     return () => {
       alive = false;

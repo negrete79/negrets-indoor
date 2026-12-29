@@ -21,6 +21,7 @@ export default function TVPlayer({ code }: { code: string }) {
   const [ready, setReady] = useState(false);
   const [idleCursor, setIdleCursor] = useState(false);
   const idxRef = useRef(0);
+  const advancingRef = useRef(false);
   const pid = tv?.playlist_id || null;
 
   idxRef.current = idx;
@@ -105,7 +106,7 @@ export default function TVPlayer({ code }: { code: string }) {
     let pIdx = 0;
     let count = 0;
     for (const s of sorted) {
-      out.push({ kind: 'scene', scene: s, dur: (s.type === 'youtube' || s.type === 'video') ? 0 : Math.max(3, s.duration_sec || defaultDur(s)) });
+      out.push({ kind: 'scene', scene: s, dur: sceneDuration(s) });
       count++;
       const next = partners[pIdx % Math.max(1, partners.length)];
       if (partners.length && next && count >= PRIO_INTERVAL[next.priority]) {
@@ -123,10 +124,12 @@ export default function TVPlayer({ code }: { code: string }) {
   const current = queue[Math.min(idx, queue.length - 1)];
 
   const advance = useCallback(() => {
-    if (!queue.length) return;
+    if (!queue.length || advancingRef.current) return;
+    advancingRef.current = true;
     setLeaving(true);
     setTimeout(() => {
       setLeaving(false);
+      advancingRef.current = false;
       setIdx((i) => {
         const next = i + 1;
         if (queue[next]) {
@@ -250,10 +253,27 @@ function animClass(cfg: any, leaving: boolean): string {
   return `an-in-${a}`;
 }
 
-function defaultDur(s: Scene): number {
-  if (s.type === 'youtube' || s.type === 'video') return 0; // espera o fim
-  if (s.type === 'weather' || s.type === 'rss' || s.type === 'banner' || s.type === 'text') return 15;
-  return 15;
+// Tempo efetivo de exibicao da cena.
+// YouTube/MP4: configuracao menor que o video vence; configuracao maior ou em
+// branco usa a duracao real; 0 sem duracao conhecida = espera o fim (ENDED).
+function sceneDuration(s: Scene): number {
+  const cfg = s.config || {};
+  const conf = s.duration_sec || 0;
+  if (s.type === 'youtube' || s.type === 'video') {
+    let real = 0;
+    if (s.type === 'youtube') {
+      const start = Math.max(0, cfg.start || 0);
+      const end = Math.max(0, cfg.end || 0);
+      real = end > start ? end : (cfg.yt_duration ? Math.max(0, cfg.yt_duration - start) : 0);
+    } else {
+      real = cfg.video_duration || 0;
+    }
+    if (conf > 0 && real > 0) return Math.max(3, Math.min(conf, real));
+    if (conf > 0) return Math.max(3, conf);
+    if (real > 0) return Math.max(3, real);
+    return 0; // sem prazo: avanca quando o video terminar (ENDED)
+  }
+  return Math.max(3, conf || 15);
 }
 
 function PartnerSlide({ partner }: { partner: Partner }) {

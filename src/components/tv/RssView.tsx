@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SceneConfig, RssItem } from '../../lib/types';
 import { fetchRss } from '../../lib/rss';
 
-export default function RssView({ cfg }: { cfg: SceneConfig }) {
+export default function RssView({ cfg, onEnded }: { cfg: SceneConfig; onEnded?: () => void }) {
   const [items, setItems] = useState<RssItem[]>([]);
   const [idx, setIdx] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const gotRef = useRef(false);
+  const ivRef = useRef<any>(null);
 
   useEffect(() => {
     if (!cfg.rss_url) return;
@@ -12,12 +15,22 @@ export default function RssView({ cfg }: { cfg: SceneConfig }) {
     async function load() {
       try {
         const it = await fetchRss(cfg.rss_url!);
-        if (alive && it.length) { setItems(it); setIdx((i) => i % it.length); }
-      } catch { /* mantem o que tem */ }
+        if (alive && it.length) {
+          setItems(it);
+          setIdx((i) => i % it.length);
+          setFailed(false);
+          gotRef.current = true;
+          // conseguiu carregar: diminui o ritmo para a cada 10 minutos
+          clearInterval(ivRef.current);
+          ivRef.current = setInterval(load, 600000);
+        }
+      } catch {
+        if (alive) setFailed(true); // mostra o que tiver (cache); o retry continua rodando
+      }
     }
     load();
-    const iv = setInterval(load, 10 * 60 * 1000);
-    return () => { alive = false; clearInterval(iv); };
+    ivRef.current = setInterval(load, 60000); // tenta de novo em segundo plano ate conseguir
+    return () => { alive = false; clearInterval(ivRef.current); };
   }, [cfg.rss_url]);
 
   useEffect(() => {
@@ -27,14 +40,23 @@ export default function RssView({ cfg }: { cfg: SceneConfig }) {
     return () => clearInterval(t);
   }, [items.length, cfg.rss_rotate]);
 
+  // nao pode travar a playlist: sem manchetes em 8s, avanca a cena
+  useEffect(() => {
+    if (!onEnded) return;
+    const t = setTimeout(() => { if (!gotRef.current) onEnded(); }, 8000);
+    return () => clearTimeout(t);
+  }, [onEnded]);
+
   const item = items[idx];
 
   return (
     <div style={{ position: 'absolute', inset: 0, background: cfg.bg || '#0B1220', overflow: 'hidden' }}>
       {!item ? (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, color: '#9CA3AF' }}>
-          <div className="spin" />
-          Carregando notícias...
+          {!failed && <div className="spin" />}
+          {failed
+            ? 'Notícias temporariamente indisponíveis - tentando novamente em segundo plano'
+            : 'Carregando notícias...'}
         </div>
       ) : (
         <div className="rv">
