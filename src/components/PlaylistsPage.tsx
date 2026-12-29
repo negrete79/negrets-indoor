@@ -7,7 +7,7 @@ import TickerModal from './TickerModal';
 
 const TYPE_LABEL: Record<string, string> = {
   youtube: 'YouTube', video: 'Vídeo MP4', image: 'Imagem', text: 'Texto',
-  weather: 'Clima', rss: 'Notícias RSS', banner: 'Banner', zones: 'Zonas'
+  weather: 'Clima', rss: 'Notícias RSS', site: 'Site / Link', banner: 'Banner', zones: 'Zonas'
 };
 
 export default function PlaylistsPage() {

@@ -17,6 +17,7 @@ const TYPES: { t: SceneType; label: string; desc: string }[] = [
   { t: 'text', label: 'Texto / aviso', desc: 'Mensagem na tela' },
   { t: 'weather', label: 'Clima', desc: 'GPS, IP ou cidade' },
   { t: 'rss', label: 'Notícias RSS', desc: 'Manchetes e fotos' },
+  { t: 'site', label: 'Site / Link', desc: 'Página em tela cheia' },
   { t: 'banner', label: 'Banner', desc: 'Editor arrastar e soltar' },
   { t: 'zones', label: 'Zonas', desc: 'Divisão de tela' }
 ];
@@ -105,6 +106,7 @@ export default function SceneModal({ playlistId, initial, scenes, onClose, onSav
           {type === 'text' && <TextForm cfg={cfg} patch={patch} />}
           {type === 'weather' && <WeatherForm cfg={cfg} patch={patch} />}
           {type === 'rss' && <RssForm cfg={cfg} patch={patch} />}
+          {type === 'site' && <SiteForm cfg={cfg} patch={patch} />}
           {type === 'banner' && <BannerEditor doc={cfg.banner} onChange={(b) => patch({ banner: b })} />}
           {type === 'zones' && <ZonesEditor cfg={cfg} patch={patch} playlistId={playlistId} scenes={scenes.filter((s) => s.id !== initial?.id)} />}
 
@@ -409,6 +411,15 @@ function WeatherForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
           <input className="input" value={cfg.weather_city || ''} onChange={(e) => patch({ weather_city: e.target.value })} placeholder="Ex.: São Paulo, SP" />
         </Field>
       )}
+      <Field label="Tema" hint="Céu animado muda o fundo conforme o tempo real (sol, nuvens, chuva, noite). Minimalista mostra só o número grande.">
+        <div className="seg">
+          {([
+            ['padrao', 'Padrão'], ['ceu', 'Céu animado'], ['minimalista', 'Minimalista'], ['detalhado', 'Detalhado']
+          ] as Array<[string, string]>).map(([v, l]) => (
+            <button key={v} className={(cfg.weather_theme || 'padrao') === v ? 'on' : ''} onClick={() => patch({ weather_theme: v as any })}>{l}</button>
+          ))}
+        </div>
+      </Field>
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="muted">Mostrar relógio e data</span>
         <Toggle on={cfg.weather_show_clock ?? true} onChange={(v) => patch({ weather_show_clock: v })} />
@@ -459,6 +470,52 @@ function RssForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneCon
           {r.ok ? `OK - ${r.url}: ${r.count} manchetes encontradas` : `${r.url || 'Feed'}: ${r.error}`}
         </div>
       ))}
+    </>
+  );
+}
+
+/* ---------------- Site / Link ---------------- */
+
+function SiteForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneConfig>) => void }) {
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
+
+  async function runTest() {
+    setTesting(true); setResult(null);
+    try {
+      const r = await fetch('/api/checkframe?url=' + encodeURIComponent(cfg.site_url || ''));
+      const d = await r.json();
+      if (d && d.embeddable) {
+        setResult({ ok: true, msg: 'Parece permitido: este site deve abrir dentro da TV.' });
+      } else {
+        setResult({ ok: false, msg: 'Provavelmente bloqueado' + (d && d.reason ? ` (${d.reason})` : '') + '. Na TV, a cena mostra um aviso com QR code do link e avança no tempo normal.' });
+      }
+    } catch {
+      setResult({ ok: false, msg: 'Verificação indisponível agora (a função /api/checkframe é publicada junto com o app na Vercel).' });
+    }
+    setTesting(false);
+  }
+
+  return (
+    <>
+      <Field label="Endereço do site" hint="Cole o link completo, começando com https:// — ideal para dashboards públicos e telas de fila">
+        <input className="input" value={cfg.site_url || ''} onChange={(e) => patch({ site_url: e.target.value })} placeholder="https://exemplo.com/painel" />
+      </Field>
+      <RangeRow label="Zoom da página" value={cfg.site_zoom ?? 100} min={50} max={150} unit="%" onChange={(v) => patch({ site_zoom: v })} />
+      <Field label="Atualizar a página (minutos)" hint="0 = não atualizar automaticamente">
+        <input className="input" style={{ width: 130 }} type="number" min={0} max={240} value={cfg.site_refresh_min ?? 0}
+          onChange={(e) => patch({ site_refresh_min: Math.max(0, Number(e.target.value) || 0) })} />
+      </Field>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <span className="muted">Rolar a página devagar (automaticamente)</span>
+        <Toggle on={!!cfg.site_scroll} onChange={(v) => patch({ site_scroll: v })} />
+      </div>
+      {!!cfg.site_scroll && (
+        <RangeRow label="Velocidade da rolagem" value={cfg.site_scroll_speed ?? 40} min={10} max={150} unit="px/s" onChange={(v) => patch({ site_scroll_speed: v })} />
+      )}
+      <button className="btn ghost" onClick={runTest} disabled={testing || !cfg.site_url}>{testing ? 'Testando...' : 'Testar link'}</button>
+      {result && <div className={result.ok ? 'ok-msg' : 'err-msg'} style={{ marginTop: 10 }}>{result.msg}</div>}
+      <div className="hint" style={{ marginTop: 10 }}>Sites que exigem login podem não funcionar dentro da TV. O aviso de bloqueio aparece automaticamente na TV quando o site não permite incorporação.</div>
     </>
   );
 }
