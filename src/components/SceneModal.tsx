@@ -3,7 +3,7 @@ import { Scene, SceneType, SceneConfig, newSceneConfig, FONTS, ANIMS_IN, ANIMS_O
 import { ytId, ytMeta, ytDuration } from '../lib/youtube';
 import { readMediaDuration } from '../lib/supabase';
 import { fetchWeather } from '../lib/weather';
-import { testRss } from '../lib/rss';
+import { testRss, RssFeedTest } from '../lib/rss';
 import { Modal, Field, Toggle, RangeRow, UploadField } from './ui';
 import { isImageFile } from '../lib/supabase';
 import { uid } from '../lib/utils';
@@ -435,7 +435,7 @@ function WeatherForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
 
 function RssForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneConfig>) => void }) {
   const [testing, setTesting] = useState(false);
-  const [results, setResults] = useState<Array<{ url: string; ok: boolean; count: number; error: string }>>([]);
+  const [results, setResults] = useState<RssFeedTest[]>([]);
 
   async function runTest() {
     setTesting(true); setResults([]);
@@ -443,7 +443,7 @@ function RssForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneCon
       const res = await testRss(cfg.rss_url || '');
       setResults(res);
     } catch (e: any) {
-      setResults([{ url: cfg.rss_url || '', ok: false, count: 0, error: e.message || 'falhou' }]);
+      setResults([{ url: cfg.rss_url || '', ok: false, count: 0, error: e.message || 'falhou', attempts: [] }]);
     }
     setTesting(false);
   }
@@ -467,7 +467,18 @@ function RssForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneCon
       <button className="btn ghost" onClick={runTest} disabled={testing || !cfg.rss_url}>{testing ? 'Testando...' : 'Testar feed agora'}</button>
       {results.map((r, i) => (
         <div key={r.url || i} className={r.ok ? 'ok-msg' : 'err-msg'} style={{ marginTop: 10 }}>
-          {r.ok ? `OK - ${r.url}: ${r.count} manchetes encontradas` : `${r.url || 'Feed'}: ${r.error}`}
+          <b style={{ wordBreak: 'break-all' }}>{r.url || 'Feed'}</b>
+          <div>{r.ok ? `${r.count} manchetes carregadas` : r.error}</div>
+          {r.attempts.length > 0 && (
+            <div style={{ fontSize: 12, opacity: .85, marginTop: 4 }}>
+              {r.attempts.map((a, j) => (
+                <div key={j}>
+                  {a.via}: {a.status ? `HTTP ${a.status}` : a.error}
+                  {a.status && a.error ? ` (${a.error})` : ''} — {a.requestedUrl.length > 60 ? a.requestedUrl.slice(0, 60) + '...' : a.requestedUrl}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </>
