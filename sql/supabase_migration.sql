@@ -183,3 +183,7 @@ exception when duplicate_object then null; when undefined_object then null; end 
 -- ------------------------------------------------------------
 alter table public.tickers add column if not exists template text not null default 'classico';
 alter table public.tickers add column if not exists effect text not null default 'none';
+
+-- Zonas laterais da TV (esquerda e direita), configuraveis por playlist
+alter table public.playlists add column if not exists side_left jsonb;
+alter table public.playlists add column if not exists side_right jsonb;
