@@ -34,6 +34,38 @@ export function isImageFile(name: string): boolean {
   return ALLOWED_IMG.includes(ext);
 }
 
+// Upload de imagem de fundo convertendo para JPEG: TV Box nao abre WEBP
+// direito, e JPEG e aceito por todos os navegadores de TV. Limite 1920px.
+export async function uploadMediaAsJpeg(file: File, maxSide = 1920): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const el = new Image();
+      el.onload = () => res(el);
+      el.onerror = () => rej(new Error('imagem inválida'));
+      el.src = objectUrl;
+    });
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const w = Math.max(1, Math.round((img.naturalWidth || maxSide) * scale));
+    const h = Math.max(1, Math.round((img.naturalHeight || maxSide) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas indisponível');
+    ctx.drawImage(img, 0, 0, w, h);
+    const blob: Blob = await new Promise((res, rej) => {
+      canvas.toBlob((b) => (b ? res(b) : rej(new Error('falha ao converter para JPG'))), 'image/jpeg', 0.9);
+    });
+    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+    if (error) throw new Error('Falha no upload: ' + error.message);
+    return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function readMediaDuration(url: string, isVideo: boolean): Promise<number> {
   return new Promise((resolve) => {
     const el = document.createElement(isVideo ? 'video' : 'img') as HTMLVideoElement;

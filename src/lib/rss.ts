@@ -145,7 +145,11 @@ export async function fetchRss(urlsParam: string): Promise<RssItem[]> {
   const results = await Promise.all(feeds.map(async (u) => {
     const res = await tryFetch(u);
     if (res.xml) {
-      const items = parseFeed(res.xml).slice(0, PER_FEED);
+      const parsed = parseFeed(res.xml);
+      // prefere manchetes que trazem foto (media/img); completa com as demais
+      const withPhoto = parsed.filter((i) => i.image);
+      const noPhoto = parsed.filter((i) => !i.image);
+      const items = [...withPhoto.slice(0, PER_FEED), ...noPhoto].slice(0, PER_FEED);
       if (items.length) writeCache(u, items);
       return items;
     }
@@ -172,6 +176,44 @@ export interface RssFeedTest {
   count: number;
   error: string;
   attempts: RssAttempt[];
+}
+
+// ---------------- og:image (quando o feed nao traz foto) ----------------
+
+const ogCache = new Map<string, string>();
+
+function extractOg(html: string): string {
+  const patterns = [
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i,
+    /<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i,
+    /<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']/i
+  ];
+  for (const p of patterns) {
+    const m = html.match(p);
+    if (m && m[1]) return m[1];
+  }
+  return '';
+}
+
+// Para itens sem imagem, busca a og:image da pagina da noticia pelo proxy
+// interno (com cache em memoria para nao repetir a cada ciclo).
+export async function enrichOgImages(items: RssItem[], maxFetch = 8): Promise<RssItem[]> {
+  const missing = items.filter((i) => !i.image && i.link && !ogCache.has(i.link)).slice(0, maxFetch);
+  await Promise.all(missing.map(async (it) => {
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(`/api/rss?url=${encodeURIComponent(it.link)}`, { signal: ctl.signal });
+      clearTimeout(timer);
+      if (!r.ok) { ogCache.set(it.link, ''); return; }
+      const html = await r.text();
+      ogCache.set(it.link, extractOg(html));
+    } catch {
+      ogCache.set(it.link, '');
+    }
+  }));
+  return items.map((i) => (i.image ? i : { ...i, image: i.link ? (ogCache.get(i.link) || '') : '' }));
 }
 
 export async function testRss(urlsParam: string): Promise<RssFeedTest[]> {
