@@ -254,24 +254,29 @@ function animClass(cfg: any, leaving: boolean): string {
 }
 
 // Tempo efetivo de exibicao da cena.
-// YouTube/MP4: configuracao menor que o video vence; configuracao maior ou em
-// branco usa a duracao real; 0 sem duracao conhecida = espera o fim (ENDED).
+// YouTube: se "Tocar ate o fim" estiver LIGADO (padrao), o video roda COMPLETO
+// e quem avanca e o ENDED do player — funciona igual para 28 segundos ou 3
+// horas de video. Desligado, o tempo configurado na cena governa.
+// MP4: duracao configurada menor que o video vence; maior ou em branco usa a
+// duracao real do arquivo; sem prazo conhecido, espera o fim.
 function sceneDuration(s: Scene): number {
   const cfg = s.config || {};
   const conf = s.duration_sec || 0;
-  if (s.type === 'youtube' || s.type === 'video') {
-    let real = 0;
-    if (s.type === 'youtube') {
-      const start = Math.max(0, cfg.start || 0);
-      const end = Math.max(0, cfg.end || 0);
-      real = end > start ? end : (cfg.yt_duration ? Math.max(0, cfg.yt_duration - start) : 0);
-    } else {
-      real = cfg.video_duration || 0;
-    }
+  if (s.type === 'youtube') {
+    const playFull = cfg.play_full !== false;
+    if (playFull) return 0; // video completo: avanca no ENDED (ou no fim configurado)
+    if (conf > 0) return Math.max(3, conf);
+    const start = Math.max(0, cfg.start || 0);
+    const end = Math.max(0, cfg.end || 0);
+    const real = end > start ? end : (cfg.yt_duration ? Math.max(0, cfg.yt_duration - start) : 0);
+    return real > 0 ? Math.max(3, real) : 0;
+  }
+  if (s.type === 'video') {
+    const real = cfg.video_duration || 0;
     if (conf > 0 && real > 0) return Math.max(3, Math.min(conf, real));
     if (conf > 0) return Math.max(3, conf);
     if (real > 0) return Math.max(3, real);
-    return 0; // sem prazo: avanca quando o video terminar (ENDED)
+    return 0;
   }
   return Math.max(3, conf || 15);
 }
