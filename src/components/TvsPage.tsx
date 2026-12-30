@@ -117,11 +117,18 @@ export default function TvsPage() {
               <div className="row">
                 <button
                   className="btn ghost small"
-                  title="Girar a tela da TV entre horizontal e vertical"
-                  onClick={() => setOrientation(tv, tv.orientation === 'landscape' ? 'portrait' : 'landscape')}
+                  title="Girar a tela da TV: 0 -> 90 -> 180 -> 270 graus. A TV obedece em segundos, sem recarregar."
+                  onClick={() => {
+                    const cur = typeof (tv as any).rotation === 'number' ? (tv as any).rotation : 0;
+                    const next = (cur + 90) % 360;
+                    supabase.from('tvs').update({ rotation: next }).eq('id', tv.id).then(() => {
+                      alert(`TV "${tv.name}" girada para ${next}°. Ela obedece em segundos.`);
+                      load();
+                    });
+                  }}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
-                  {tv.orientation === 'landscape' ? 'Girar para vertical' : 'Girar para horizontal'}
+                  Girar ({(typeof (tv as any).rotation === 'number' ? (tv as any).rotation : 0)}°)
                 </button>
                 <div className="seg">
                   <button className={tv.orientation === 'landscape' ? 'on' : ''} onClick={() => setOrientation(tv, 'landscape')}>Deitado 16:9</button>

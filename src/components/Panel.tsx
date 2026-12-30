@@ -34,6 +34,17 @@ export default function Panel({ session }: { session: Session }) {
         <div className="sidebar-foot">
           <div className="sidebar-user">{session.user.email}</div>
           <div className="sidebar-user" style={{ paddingTop: 0 }}>versão {APP_VERSION}</div>
+          <button
+            className="btn ghost small"
+            title="Apaga somente o cache do navegador (nada do banco) e recarrega"
+            onClick={() => {
+              Object.keys(localStorage).filter((k) => k.startsWith('negrets_')).forEach((k) => localStorage.removeItem(k));
+              Object.keys(sessionStorage).filter((k) => k.startsWith('negrets_')).forEach((k) => sessionStorage.removeItem(k));
+              location.reload();
+            }}
+          >
+            Limpar cache e recarregar
+          </button>
           <button className="btn ghost" onClick={logout}>Sair</button>
         </div>
       </aside>

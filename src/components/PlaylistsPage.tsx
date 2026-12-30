@@ -64,11 +64,17 @@ export default function PlaylistsPage() {
     setSideR(p?.side_right || { enabled: false, type: 'none' });
   }, [sel, pls]);
 
+  const [sideSaved, setSideSaved] = useState('');
   async function saveSides() {
     if (!sel) return;
     const { error } = await supabase.from('playlists').update({ side_left: sideL, side_right: sideR }).eq('id', sel);
-    if (error) alert('Não foi possível salvar: ' + error.message);
-    else alert('Zonas laterais salvas. A TV atualiza sozinha.');
+    if (error) {
+      setSideSaved('ERRO: ' + error.message);
+      setTimeout(() => setSideSaved(''), 6000);
+    } else {
+      setSideSaved('Salvo');
+      setTimeout(() => setSideSaved(''), 3000);
+    }
   }
 
   useEffect(() => {
@@ -267,7 +273,14 @@ export default function PlaylistsPage() {
                   <SideEditor title="Zona esquerda / topo" side={sideL} setSide={setSideL} />
                   <SideEditor title="Zona direita / rodapé" side={sideR} setSide={setSideR} />
                 </div>
-                <button className="btn" style={{ marginTop: 12 }} onClick={saveSides}>Salvar zonas laterais</button>
+                <div className="row" style={{ marginTop: 12 }}>
+                  <button className="btn" onClick={saveSides}>Salvar zonas laterais</button>
+                  {sideSaved && (
+                    <span className={sideSaved === 'Salvo' ? 'ok-msg' : 'err-msg'} style={{ padding: '8px 14px' }}>
+                      {sideSaved === 'Salvo' ? 'Salvo — a TV atualiza em segundos' : sideSaved}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="card" style={{ marginTop: 26 }}>
