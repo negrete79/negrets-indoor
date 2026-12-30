@@ -67,6 +67,7 @@ export interface SceneConfig {
   weather_city?: string;
   weather_show_clock?: boolean;
   weather_theme?: WeatherTheme;
+  weather_bg_image?: string; // imagem de fundo propria (png/jpg/webp/gif/svg/bmp)
   // site / link
   site_url?: string;
   site_zoom?: number; // 50..150 (%)
