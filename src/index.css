@@ -233,7 +233,7 @@ a { color: var(--green-d); }
 .wv-city { font-size: 4vmin; font-weight: 800; }
 .wv-desc { font-size: 3.2vmin; color: #22C55E; font-weight: 700; }
 .wv-fore { display: flex; gap: 1.5vmin; justify-content: space-between; }
-.wv-day { flex: 1; background: rgba(255,255,255,.08); border-radius: 1.5vmin; padding: 1.6vmin; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .6vmin; font-size: 2vmin; }
+.wv-day { flex: 1; background: rgba(255,255,255,.08); border-radius: 1.5vmin; padding: 1.6vmin; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.6vmin; font-size: 2vmin; }
 .wv-clockline { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.15); padding-top: 1.6vmin; }
 .wv-clock { font-size: 6vmin; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wv-date { font-size: 2.6vmin; color: #9CA3AF; text-transform: capitalize; }
@@ -272,44 +272,74 @@ a { color: var(--green-d); }
 
 /* clima - ondas do mar */
 .sea-wave { position: absolute; left: -8%; width: 116%; animation-name: waveBob; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; }
-@keyframes waveBob { from { transform: translateX(-1.4%) translateY(0); } to { transform: translateX(1.4%) translateY(.9vmin); } }
+@keyframes waveBob { from { transform: translateX(-1.4%) translateY(0); } to { transform: translateX(1.4%) translateY(0.9vmin); } }
 .sea-glow { position: absolute; bottom: 10vmin; width: 9vmin; height: 34vmin; filter: blur(2vmin); background: linear-gradient(180deg, rgba(250,204,21,.4), rgba(250,204,21,0)); }
 
 /* clima premium (tema padrao, estilo widget Windows 11) */
-.pw { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 3vmin 3.5vmin; gap: 2.2vmin; color: #fff; z-index: 2; }
-.pw-glass { background: rgba(10,16,28,.42); border: 1px solid rgba(255,255,255,.18); border-radius: 1.8vmin; backdrop-filter: blur(2.6vmin); -webkit-backdrop-filter: blur(2.6vmin); box-shadow: 0 1vmin 3.5vmin rgba(0,0,0,.35); }
+.pw { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 3vmin 3.5vmin; gap: 2.2vmin; color: #fff; z-index: 2; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
+.pw-glass { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3); border-radius: 1.8vmin; box-shadow: 0 1vmin 3.5vmin rgba(0,0,0,.25); }
 .pw-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2vmin; }
-.pw-cityname { font-size: 3.4vmin; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
-.pw-sub { font-size: 1.9vmin; color: rgba(255,255,255,.75); margin-top: .4vmin; }
+.pw-cityname { font-size: 3.4vmin; font-weight: 800; }
+.pw-sub { font-size: 1.9vmin; color: rgba(255,255,255,.92); margin-top: 0.4vmin; }
 .pw-clockblock { text-align: right; }
-.pw-sunline { font-size: 1.9vmin; color: rgba(255,255,255,.75); margin-top: .9vmin; }
+.pw-sunline { font-size: 1.9vmin; color: rgba(255,255,255,.92); margin-top: 0.9vmin; }
 .pw-mid { display: flex; align-items: stretch; gap: 2.2vmin; flex-wrap: wrap; }
 .pw-now { display: flex; align-items: center; gap: 2.4vmin; min-width: 34vmin; }
-.pw-temp { font-size: 11vmin; font-weight: 800; line-height: 1; text-shadow: 0 2px 16px rgba(0,0,0,.45); }
+.pw-temp { font-size: 11vmin; font-weight: 800; line-height: 1; }
 .pw-cond { font-size: 3.2vmin; font-weight: 700; }
-.pw-feels { font-size: 2.4vmin; color: rgba(255,255,255,.8); }
+.pw-feels { font-size: 2.4vmin; color: rgba(255,255,255,.95); }
+.pw-nowtext { white-space: nowrap; }
 .pw-metrics { display: flex; align-items: center; padding: 1.8vmin 2vmin; gap: 2.4vmin; }
-.pw-metric { display: flex; align-items: center; gap: 1.2vmin; padding: 0 2vmin; border-left: 1px solid rgba(255,255,255,.2); }
+.pw-metric { display: flex; align-items: center; gap: 1.2vmin; padding: 0 2vmin; border-left: 1px solid rgba(255,255,255,.3); }
 .pw-metric:first-child { border-left: none; }
 .pw-mtxt { display: flex; flex-direction: column; }
-.pw-ml { font-size: 1.7vmin; color: rgba(255,255,255,.7); }
-.pw-mv { font-size: 2.3vmin; font-weight: 800; }
+.pw-ml { font-size: 1.7vmin; color: rgba(255,255,255,.92); }
+.pw-mv { font-size: 2.3vmin; font-weight: 800; white-space: nowrap; }
 .pw-hourly { padding: 1.8vmin 2vmin; flex: 1; min-width: 40vmin; }
-.pw-ct { font-size: 1.8vmin; font-weight: 700; letter-spacing: .2vmin; color: rgba(255,255,255,.8); margin-bottom: 1.2vmin; }
-.pw-hrow, .pw-drow { display: flex; gap: .8vmin; }
-.pw-hcell, .pw-dcell { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .6vmin; padding: 1vmin .8vmin; border-radius: 1.2vmin; }
-.pw-hcell.now, .pw-dcell.now { background: rgba(255,255,255,.14); }
-.pw-hlabel { font-size: 1.9vmin; font-weight: 700; color: rgba(255,255,255,.85); }
+.pw-ct { font-size: 1.8vmin; font-weight: 700; letter-spacing: 0.2vmin; color: rgba(255,255,255,.92); margin-bottom: 1.2vmin; }
+.pw-hourly, .pw-daily { display: flex; flex-direction: column; }
+.pw-hrow, .pw-drow { display: flex; gap: 0.8vmin; flex: 1; align-items: center; align-content: center; }
+.pw-hcell, .pw-dcell { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.6vmin; padding: 1vmin 0.8vmin; border-radius: 1.2vmin; }
+.pw-hcell.now, .pw-dcell.now { background: rgba(255,255,255,.22); }
+.pw-hlabel { font-size: 1.9vmin; font-weight: 700; color: rgba(255,255,255,.95); }
 .pw-hval { font-size: 2.4vmin; font-weight: 800; }
-.pw-hpop { font-size: 1.7vmin; color: #7DD3FC; }
+.pw-hpop { font-size: 1.7vmin; color: #A5D8FF; font-weight: 700; }
 .pw-daily { padding: 1.8vmin 2vmin; margin-top: auto; }
-.pw-drow { display: flex; gap: .8vmin; }
+.pw-drow { display: flex; gap: 0.8vmin; }
 .pw-dval { font-size: 2.3vmin; }
-.pw-range { position: relative; width: 100%; height: .9vmin; border-radius: 1vmin; background: rgba(255,255,255,.18); overflow: hidden; }
+.pw-range { position: relative; width: 100%; height: 0.9vmin; border-radius: 1vmin; background: rgba(255,255,255,.25); overflow: hidden; }
 .pw-range span { position: absolute; top: 0; bottom: 0; border-radius: 1vmin; background: linear-gradient(90deg, #60A5FA, #34D399, #FBBF24); }
 .pw-trees { position: absolute; left: 0; right: 0; bottom: 23%; height: 4vmin; }
-.pw-water { position: absolute; left: 0; right: 0; bottom: 0; height: 23%; background: linear-gradient(180deg, rgba(10,22,40,.9), rgba(3,8,16,.97)); }
+.pw-water { position: absolute; left: 0; right: 0; bottom: 0; height: 23%; background: linear-gradient(180deg, rgba(64,92,134,.8), rgba(20,36,60,.92)); }
 .pw-water-hl { position: absolute; inset: 0; }
+
+/* clima premium em HORIZONTAL: 100% da altura, 2 colunas em cima,
+   hora (60%) + 5 dias (40%) embaixo, margem de seguranca de 2% */
+@media (orientation: landscape) {
+  .pw { padding: 2%; gap: 1.8vh; overflow: hidden; }
+  .pw-mid { display: grid; grid-template-columns: 3fr 2fr; grid-template-rows: auto 1fr; gap: 1.8vh; flex: 1 1 auto; min-height: 0; flex-wrap: nowrap; }
+  .pw-now { grid-column: 1; grid-row: 1; min-width: 0; align-items: center; }
+  .pw-metrics { grid-column: 2; grid-row: 1; justify-content: space-around; padding: 1.4vh 1.6vh; gap: 1.6vh; }
+  .pw-hourly { grid-column: 1; grid-row: 2; min-width: 0; margin: 0; }
+  .pw-daily { grid-column: 2; grid-row: 2; margin: 0; min-width: 0; }
+  .pw-cityname { font-size: clamp(16px, 3vh, 42px); }
+  .pw-sub, .pw-sunline { font-size: clamp(10px, 1.7vh, 22px); }
+  .pw-temp { font-size: clamp(44px, 9vh, 130px); }
+  .pw-cond { font-size: clamp(14px, 2.7vh, 36px); }
+  .pw-feels { font-size: clamp(11px, 2vh, 27px); }
+  .pw-ml { font-size: clamp(9px, 1.6vh, 21px); }
+  .pw-mv { font-size: clamp(12px, 2.2vh, 30px); }
+  .pw-ct { font-size: clamp(10px, 1.7vh, 23px); margin-bottom: 1vh; }
+  .pw-hlabel { font-size: clamp(10px, 1.8vh, 23px); }
+  .pw-hval { font-size: clamp(12px, 2.3vh, 31px); }
+  .pw-hpop { font-size: clamp(9px, 1.6vh, 21px); }
+  .pw-dval { font-size: clamp(12px, 2.2vh, 30px); }
+  .pw-now svg { width: clamp(48px, 13vh, 170px); height: clamp(48px, 13vh, 170px); }
+  .pw-hcell svg { width: clamp(20px, 5.4vh, 66px); height: clamp(20px, 5.4vh, 66px); }
+  .pw-dcell svg { width: clamp(20px, 5.8vh, 70px); height: clamp(20px, 5.8vh, 70px); }
+  .pw-glass { border-radius: 1.4vh; }
+  .pw-metric svg { width: clamp(16px, 3.2vh, 34px); height: clamp(16px, 3.2vh, 34px); }
+}
 
 /* letreiro - efeitos animados nas letras */
 .tk-fx-glow { animation: tkGlow 2s ease-in-out infinite; }
@@ -332,8 +362,9 @@ a { color: var(--green-d); }
 .rv { position: absolute; inset: 0; display: flex; color: #fff; }
 .rv-img { width: 45%; background-size: cover; background-position: center; flex-shrink: 0; }
 .rv-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 6vmin; gap: 3vmin; min-width: 0; }
-.rv-headline { font-size: 5.2vmin; font-weight: 800; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
-.rv-src { font-size: 2.6vmin; color: var(--green); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.rv-body { background: linear-gradient(180deg, rgba(3,7,15,.55), rgba(3,7,15,.8)); }
+.rv-headline { font-size: 5.2vmin; font-weight: 800; line-height: 1.2; text-shadow: 0 2px 10px rgba(0,0,0,.6); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.rv-src { font-size: 2.6vmin; color: #4ADE80; font-weight: 700; text-shadow: 0 2px 8px rgba(0,0,0,.6); text-transform: uppercase; letter-spacing: 1px; }
 
 /* zonas */
 .zl { position: absolute; inset: 0; }

@@ -27,10 +27,12 @@ export default function App() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  if (ENV_MISSING) return <Setup />;
-
+  // ROTA DA TV: sempre mostra SOMENTE a tela de exibicao, antes de qualquer
+  // verificacao de login/sessao/chaves. O painel so existe fora dela.
   const tvMatch = route.match(/^tv\/([A-Za-z0-9]+)/);
   if (tvMatch) return <TVPlayer code={tvMatch[1].toUpperCase()} />;
+
+  if (ENV_MISSING) return <Setup />;
 
   if (session === undefined) {
     return (
