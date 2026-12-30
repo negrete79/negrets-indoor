@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Scene, Tv, Ticker, Partner, Priority } from '../../lib/types';
+import { PlaylistSide, Scene, Tv, Ticker, Partner, Priority, SceneConfig } from '../../lib/types';
 import SceneView from './SceneView';
 import TickerView from './TickerView';
+import SideLayer from './SideLayer';
 import { ErrorBoundary } from '../ui';
 
 type QueueItem = { kind: 'scene'; scene: Scene; dur: number } | { kind: 'partner'; partner: Partner; dur: number };
@@ -10,12 +11,26 @@ type QueueItem = { kind: 'scene'; scene: Scene; dur: number } | { kind: 'partner
 const PRIO_INTERVAL: Record<Priority, number> = { premium: 2, destaque: 4, padrao: 6 };
 const PRIO_RANK: Record<Priority, number> = { premium: 0, destaque: 1, padrao: 2 };
 
+interface TvCache { tv: Tv | null; scenes: Scene[]; tickers: Ticker[]; partners: Partner[] }
+
+function readCache(code: string): TvCache | null {
+  try {
+    const raw = localStorage.getItem('negrets_tv_' + code);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function writeCache(code: string, c: TvCache) {
+  try { localStorage.setItem('negrets_tv_' + code, JSON.stringify(c)); } catch { /* best-effort */ }
+}
+
 export default function TVPlayer({ code }: { code: string }) {
   const [tv, setTv] = useState<Tv | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [tickers, setTickers] = useState<Ticker[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
+  const [usingCache, setUsingCache] = useState(false);
   const [idx, setIdx] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -23,81 +38,99 @@ export default function TVPlayer({ code }: { code: string }) {
   const idxRef = useRef(0);
   const advancingRef = useRef(false);
   const pid = tv?.playlist_id || null;
+  const tvRef = useRef<Tv | null>(null);
 
   idxRef.current = idx;
-
-  // carrega a TV pelo codigo
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const { data } = await supabase.from('tvs').select('*').eq('code', code).maybeSingle();
-      if (!alive) return;
-      if (!data) { setNotFound(true); return; }
-      setTv(data as Tv);
-      setReady(true);
-      await heartbeat(code);
-    })();
-    return () => { alive = false; };
-  }, [code]);
+  tvRef.current = tv;
 
   async function heartbeat(c: string) {
     try { await supabase.from('tvs').update({ last_seen: new Date().toISOString() }).eq('code', c); } catch { /* segue */ }
   }
 
-  // heartbeat a cada 20s + sincronia de orientacao/playlist
-  useEffect(() => {
-    if (!code) return;
-    const iv = setInterval(() => heartbeat(code), 20000);
-    return () => clearInterval(iv);
+  // Leitura da configuracao: sem login (anon). Se o Supabase falhar ou voltar
+  // vazio, usa a ultima configuracao salva em cache local e tenta de novo em 10s.
+  const loadAll = useCallback(async () => {
+    try {
+      const { data: tvData, error: tvErr } = await supabase.from('tvs').select('*').eq('code', code).maybeSingle();
+      if (tvErr) throw new Error(tvErr.message);
+      const t = (tvData || null) as Tv | null;
+      if (t) {
+        setTv(t); setNotFound(false); setUsingCache(false); setReady(true);
+        await heartbeat(code);
+        const uidOwner = (t as any).user_id;
+        if (t.playlist_id) {
+          const [sc, tk, pt] = await Promise.all([
+            supabase.from('scenes').select('*').eq('playlist_id', t.playlist_id).order('position', { ascending: true }),
+            supabase.from('tickers').select('*').eq('playlist_id', t.playlist_id),
+            uidOwner ? supabase.from('partners').select('*').eq('user_id', uidOwner).order('created_at', { ascending: true }) : Promise.resolve({ data: null })
+          ]);
+          const scenesList = ((sc.data || []) as Scene[]).filter((s) => s.active);
+          const tickersList = ((tk.data || []) as Ticker[]).filter((x) => x.active);
+          const partnersList = (((pt as any).data || []) as Partner[]).filter((p: Partner) => p.active).sort((a, b) => PRIO_RANK[a.priority] - PRIO_RANK[b.priority]);
+          setScenes(scenesList); setTickers(tickersList); setPartners(partnersList);
+          writeCache(code, { tv: t, scenes: scenesList, tickers: tickersList, partners: partnersList });
+        } else {
+          setScenes([]); setTickers([]);
+        }
+      } else {
+        // codigo ainda nao existe (ou Supabase vazio): tenta cache e re-tenta
+        const c = readCache(code);
+        if (c && c.tv) {
+          setTv(c.tv); setScenes(c.scenes || []); setTickers(c.tickers || []); setPartners(c.partners || []);
+          setUsingCache(true); setReady(true); setNotFound(false);
+        } else if (!tvRef.current) {
+          setNotFound(true);
+        }
+      }
+    } catch (e: any) {
+      console.error('[TV] Supabase falhou, usando cache local:', e?.message || e);
+      const c = readCache(code);
+      if (c && c.tv) {
+        setTv(c.tv); setScenes(c.scenes || []); setTickers(c.tickers || []); setPartners(c.partners || []);
+        setUsingCache(true); setReady(true); setNotFound(false);
+      }
+      setTimeout(() => { loadAll(); }, 10000); // tenta de novo em 10s
+    }
   }, [code]);
 
-  // carrega cenas/letreiros/parceiros conforme a playlist
+  // carga inicial + tentativa de novo a cada 10s ate conectar
   useEffect(() => {
-    if (!ready || !tv) return;
-    const uidOwner = (tv as any).user_id;
-    (async () => {
-      if (pid) {
-        const { data } = await supabase.from('scenes').select('*').eq('playlist_id', pid).order('position', { ascending: true });
-        setScenes(((data || []) as Scene[]).filter((s) => s.active));
-        const { data: tk } = await supabase.from('tickers').select('*').eq('playlist_id', pid);
-        setTickers(((tk || []) as Ticker[]).filter((t) => t.active));
-      } else {
-        setScenes([]); setTickers([]);
-      }
-      if (uidOwner) {
-        const { data: pt } = await supabase.from('partners').select('*').eq('user_id', uidOwner).order('created_at', { ascending: true });
-        setPartners(((pt || []) as Partner[]).filter((p) => p.active).sort((a, b) => PRIO_RANK[a.priority] - PRIO_RANK[b.priority]));
-      }
-    })();
+    let alive = true;
+    loadAll();
+    const iv = setInterval(() => { if (alive) loadAll(); }, 60000); // configuracao a cada 60s
+    return () => { alive = false; clearInterval(iv); };
+  }, [code, loadAll]);
 
+  // realtime: atualizacoes do painel chegam sem recarregar
+  useEffect(() => {
+    if (!tv?.id || !pid) return;
+    const uidOwner = (tv as any).user_id;
     const ch = supabase.channel('tv-' + code)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'scenes', filter: pid ? `playlist_id=eq.${pid}` : undefined }, async () => {
-        if (!pid) return;
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'scenes', filter: `playlist_id=eq.${pid}` }, async () => {
         const { data } = await supabase.from('scenes').select('*').eq('playlist_id', pid).order('position', { ascending: true });
         setScenes(((data || []) as Scene[]).filter((s) => s.active));
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tickers', filter: pid ? `playlist_id=eq.${pid}` : undefined }, async () => {
-        if (!pid) return;
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tickers', filter: `playlist_id=eq.${pid}` }, async () => {
         const { data } = await supabase.from('tickers').select('*').eq('playlist_id', pid);
         setTickers(((data || []) as Ticker[]).filter((t) => t.active));
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'playlists', filter: `id=eq.${pid || '00000000-0000-0000-0000-000000000000'}` }, async () => {
-        const { data } = await supabase.from('tvs').select('*').eq('code', code).maybeSingle();
-        if (data) setTv(data as Tv);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tvs', filter: `id=eq.${tv.id}` }, async () => {
-        const { data } = await supabase.from('tvs').select('*').eq('code', code).maybeSingle();
-        if (data) setTv(data as Tv);
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'playlists', filter: `id=eq.${pid}` }, () => { loadAll(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tvs', filter: `id=eq.${tv.id}` }, () => { loadAll(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'partners', filter: uidOwner ? `user_id=eq.${uidOwner}` : undefined }, async () => {
         if (!uidOwner) return;
         const { data } = await supabase.from('partners').select('*').eq('user_id', uidOwner).order('created_at', { ascending: true });
         setPartners(((data || []) as Partner[]).filter((p) => p.active).sort((a, b) => PRIO_RANK[a.priority] - PRIO_RANK[b.priority]));
       })
       .subscribe();
-
     return () => { supabase.removeChannel(ch); };
-  }, [ready, tv?.id, pid]);
+  }, [tv?.id, pid, code, loadAll]);
+
+  // heartbeat a cada 20s
+  useEffect(() => {
+    if (!code) return;
+    const iv = setInterval(() => heartbeat(code), 20000);
+    return () => clearInterval(iv);
+  }, [code]);
 
   // fila com parceiros intercalados
   const queue: QueueItem[] = useMemo(() => {
@@ -118,7 +151,6 @@ export default function TVPlayer({ code }: { code: string }) {
     return out;
   }, [scenes, partners]);
 
-  // reinicia o indice quando a fila muda de tamanho
   useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, queue.length - 1))); }, [queue.length]);
 
   const current = queue[Math.min(idx, queue.length - 1)];
@@ -138,7 +170,7 @@ export default function TVPlayer({ code }: { code: string }) {
         }
         return next >= queue.length ? 0 : next;
       });
-    }, 450);
+    }, 400);
   }, [queue]);
 
   function countView(p: Partner) {
@@ -203,7 +235,7 @@ export default function TVPlayer({ code }: { code: string }) {
         <div className="tv-wait">
           <h1>NEGRET'S INDOOR</h1>
           <div className="code">{tv?.code || code}</div>
-          <p>Esta TV está pronta e conectada.</p>
+          <p>Esta TV está pronta e conectada{usingCache ? ' (modo offline)' : ''}.</p>
           <p>Atribua uma playlist no painel para começar a exibir.</p>
         </div>
       </div>
@@ -213,27 +245,52 @@ export default function TVPlayer({ code }: { code: string }) {
   const orientation = tv?.orientation || 'landscape';
   const activeTickers = tickers.filter((t) => t.active);
   const sceneToRender: Scene | null = current.kind === 'scene' ? current.scene : null;
+  const sideL: PlaylistSide = (tv as any)?.side_left || {};
+  const sideR: PlaylistSide = (tv as any)?.side_right || {};
+  const sideLOn = !!sideL.enabled && (sideL.type || 'none') !== 'none';
+  const sideROn = !!sideR.enabled && (sideR.type || 'none') !== 'none';
+  const landscape = orientation === 'landscape';
+  const weatherCfg: SceneConfig | undefined = scenes.find((s) => s.type === 'weather')?.config;
+
+  // offsets do centro: laterais ligadas ocupam 20% de cada lado (horizontal)
+  // ou faixas de topo/rodape (vertical); desligadas, o centro ocupa tudo
+  const centerStyle: React.CSSProperties = landscape
+    ? { left: sideLOn ? '20%' : '0', right: sideROn ? '20%' : '0', top: 0, bottom: 0 }
+    : { left: 0, right: 0, top: sideLOn ? '14%' : '0', bottom: sideROn ? '14%' : '0' };
 
   return (
     <div className={'tv-root' + (idleCursor ? ' tv-hidden-cursor' : '')} data-orientation={orientation}>
-      {sceneToRender && (
-        <div key={sceneToRender.id} className={animClass(sceneToRender.config, leaving)} style={{ position: 'absolute', inset: 0 }}>
-          <ErrorBoundary>
-            <SceneView
-              scene={sceneToRender}
-              orientation={orientation}
-              scenes={scenes}
-              onEnded={advance}
-              tickers={activeTickers}
-            />
-          </ErrorBoundary>
+      <div className="tv-center" style={{ position: 'absolute', zIndex: 1, ...centerStyle }}>
+        {sceneToRender && (
+          <div key={sceneToRender.id} className={animClass(sceneToRender.config, leaving)} style={{ position: 'absolute', inset: 0 }}>
+            <ErrorBoundary onError={advance}>
+              <SceneView
+                scene={sceneToRender}
+                orientation={orientation}
+                scenes={scenes}
+                onEnded={advance}
+                tickers={activeTickers}
+              />
+            </ErrorBoundary>
+          </div>
+        )}
+        {current.kind === 'partner' && (
+          <div key={'p-' + current.partner.id} className={animClass({}, leaving)} style={{ position: 'absolute', inset: 0 }}>
+            <ErrorBoundary onError={advance}>
+              <PartnerSlide partner={current.partner} />
+            </ErrorBoundary>
+          </div>
+        )}
+      </div>
+
+      {sideLOn && (
+        <div className="tv-side tv-side-left" style={{ zIndex: 3 }}>
+          <SideLayer side={sideL} weatherCfg={weatherCfg} orientation={orientation} />
         </div>
       )}
-      {current.kind === 'partner' && (
-        <div key={'p-' + current.partner.id} className={animClass({}, leaving)} style={{ position: 'absolute', inset: 0 }}>
-          <ErrorBoundary>
-            <PartnerSlide partner={current.partner} />
-          </ErrorBoundary>
+      {sideROn && (
+        <div className="tv-side tv-side-right" style={{ zIndex: 3 }}>
+          <SideLayer side={sideR} weatherCfg={weatherCfg} orientation={orientation} />
         </div>
       )}
 

@@ -113,7 +113,7 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
         setBlocked(true);
         finish();
       }
-    }, 25000);
+    }, 30000);
 
     return () => {
       alive = false;

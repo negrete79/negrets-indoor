@@ -31,13 +31,14 @@ export default function TickerView({ ticker, playlistId }: { ticker: Ticker; pla
             setText(items.slice(0, 12).map((i) => i.title).join(ticker.separator || '  •  '));
           }
         }
-      } catch {
+      } catch (e: any) {
+        console.error('[TV]', ticker.source === 'rss' ? 'rss falhou:' : 'clima falhou:', e?.message || e);
         if (alive && ticker.source === 'rss') setText('Aguardando notícias...');
         if (alive && ticker.source === 'weather') setText('Aguardando clima...');
       }
     }
     load();
-    const iv = setInterval(load, 10 * 60 * 1000);
+    const iv = setInterval(load, 15 * 60 * 1000);
     return () => { alive = false; clearInterval(iv); };
   }, [ticker.id, ticker.source, ticker.text, ticker.separator, playlistId]);
 

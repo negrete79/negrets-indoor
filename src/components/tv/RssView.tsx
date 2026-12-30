@@ -25,7 +25,8 @@ export default function RssView({ cfg, onEnded }: { cfg: SceneConfig; onEnded?: 
           clearInterval(ivRef.current);
           ivRef.current = setInterval(load, 600000);
         }
-      } catch {
+      } catch (e: any) {
+        console.error('[TV] rss falhou:', e?.message || e);
         if (alive) setFailed(true); // mostra o que tiver (cache); retry continua
       }
     }

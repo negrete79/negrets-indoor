@@ -8,7 +8,10 @@ import PremiumWeather from './PremiumWeather';
 export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; orientation: Orientation }) {
   const [data, setData] = useState<WeatherData | null>(null);
   const [err, setErr] = useState(false);
+  const [imgFail, setImgFail] = useState(false);
   const theme = cfg.weather_theme || 'padrao';
+
+  useEffect(() => { setImgFail(false); }, [cfg.weather_bg_image]);
 
   useEffect(() => {
     let alive = true;
@@ -16,10 +19,13 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
       try {
         const w = await fetchWeather(cfg.weather_mode || 'ip', cfg.weather_city || '');
         if (alive) { setData(w); setErr(false); }
-      } catch { if (alive) setErr(true); }
+      } catch (e: any) {
+        console.error('[TV] clima falhou:', e?.message || e);
+        if (alive) setErr(true);
+      }
     }
     load();
-    const iv = setInterval(load, 10 * 60 * 1000);
+    const iv = setInterval(load, 15 * 60 * 1000);
     return () => { alive = false; clearInterval(iv); };
   }, [cfg.weather_mode, cfg.weather_city]);
 
@@ -52,8 +58,6 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
   const bgImg = (cfg.weather_bg_image || '').trim();
 
   // tema PADRAO: layout premium estilo widget Windows 11
-  const [imgFail, setImgFail] = useState(false);
-  useEffect(() => { setImgFail(false); }, [cfg.weather_bg_image]);
   if (theme === 'padrao') {
     const showImg = !!bgImg && !imgFail;
     return (

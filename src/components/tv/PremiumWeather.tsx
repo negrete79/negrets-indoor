@@ -94,8 +94,9 @@ export default function PremiumWeather({ data, night, kind, orientation, cfg, sh
   data: WeatherData; night: boolean; kind: SkyKind; orientation: 'landscape' | 'portrait'; cfg: SceneConfig; showScenery?: boolean;
 }) {
   const hours = (data.hourly || []).slice(0, 7);
-  const weekMin = Math.min(...data.daily.map((d) => d.min));
-  const weekMax = Math.max(...data.daily.map((d) => d.max));
+  const daily = data.daily || [];
+  const weekMin = daily.length ? Math.min(...daily.map((d) => d.min || 0)) : 0;
+  const weekMax = daily.length ? Math.max(...daily.map((d) => d.max || 0)) : 0;
   const span = Math.max(1, weekMax - weekMin);
   const updated = new Date(data.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const sr = data.sunrise ? parseInt(data.sunrise.slice(11, 13), 10) : 6;
@@ -167,7 +168,7 @@ export default function PremiumWeather({ data, night, kind, orientation, cfg, sh
         <div className="pw-daily pw-glass">
           <div className="pw-ct">PREVISÃO DE {data.daily.length} DIAS</div>
           <div className="pw-drow">
-            {data.daily.map((d, i) => {
+            {(data.daily || []).map((d, i) => {
               const left = ((d.min - weekMin) / span) * 100;
               const width = Math.max(14, ((d.max - d.min) / span) * 100);
               return (
