@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { PlaylistSide, Scene, Tv, Ticker, Partner, Priority, SceneConfig } from '../../lib/types';
+import { PlaylistSide, Scene, Tv, Ticker, Partner, Priority, SceneConfig, Orientation } from '../../lib/types';
 import SceneView from './SceneView';
 import TickerView from './TickerView';
 import SideLayer from './SideLayer';
@@ -35,6 +35,10 @@ export default function TVPlayer({ code }: { code: string }) {
   const [leaving, setLeaving] = useState(false);
   const [ready, setReady] = useState(false);
   const [idleCursor, setIdleCursor] = useState(false);
+  // girar a tela localmente pelo botao da TV (nao altera a configuracao do painel)
+  const [oriOverride, setOriOverride] = useState<string | null>(() => {
+    try { return sessionStorage.getItem('negrets_ori_' + code); } catch { return null; }
+  });
   const idxRef = useRef(0);
   const advancingRef = useRef(false);
   const pid = tv?.playlist_id || null;
@@ -242,7 +246,7 @@ export default function TVPlayer({ code }: { code: string }) {
     );
   }
 
-  const orientation = tv?.orientation || 'landscape';
+  const orientation = ((oriOverride as Orientation) || tv?.orientation || 'landscape');
   const activeTickers = tickers.filter((t) => t.active);
   const sceneToRender: Scene | null = current.kind === 'scene' ? current.scene : null;
   const sideL: PlaylistSide = (tv as any)?.side_left || {};
@@ -299,6 +303,21 @@ export default function TVPlayer({ code }: { code: string }) {
       <div className="tv-hint" style={{ opacity: idleCursor ? 0 : 0.9, transition: 'opacity 1s' }}>
         Toque na tela para entrar em tela cheia
       </div>
+
+      <button
+        className="tv-rotate"
+        style={{ opacity: idleCursor ? 0 : 1, pointerEvents: idleCursor ? 'none' : 'auto' }}
+        title="Girar a tela entre horizontal e vertical (ajuste local)"
+        onClick={(ev) => {
+          ev.stopPropagation();
+          const next = orientation === 'landscape' ? 'portrait' : 'landscape';
+          setOriOverride(next);
+          try { sessionStorage.setItem('negrets_ori_' + code, next); } catch { /* segue */ }
+        }}
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+        Girar tela ({orientation === 'landscape' ? 'horizontal' : 'vertical'})
+      </button>
     </div>
   );
 }
