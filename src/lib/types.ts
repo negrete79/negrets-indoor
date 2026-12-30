@@ -119,6 +119,7 @@ export interface Tv {
   name: string;
   code: string;
   orientation: Orientation;
+  rotation?: number; // 0, 90, 180, 270 (girar a tela fisica)
   location?: string;
   playlist_id: string | null;
   last_seen?: string | null;

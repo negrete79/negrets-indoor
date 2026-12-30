@@ -3,6 +3,19 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 const url = (import.meta as any).env?.VITE_SUPABASE_URL as string | undefined;
 const key = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY as string | undefined;
 
+// Leitura REST direta, SEM cache: sempre nova do Supabase (?t=timestamp e no-store).
+// Usada pela TV para nao receber configuracao velha do navegador.
+export async function restGet(table: string, params: Record<string, string>): Promise<any[]> {
+  const qs = new URLSearchParams(params);
+  qs.set('t', String(Date.now()));
+  const r = await fetch(`${url}/rest/v1/${table}?${qs.toString()}`, {
+    cache: 'no-store',
+    headers: { apikey: key || '', Authorization: `Bearer ${key || ''}` }
+  });
+  if (!r.ok) throw new Error(`REST ${table}: HTTP ${r.status}`);
+  return r.json();
+}
+
 export const ENV_MISSING = !url || !key || url.includes('SEU-PROJETO') || key.includes('sua-chave');
 
 export const supabase: SupabaseClient = createClient(
