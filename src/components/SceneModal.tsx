@@ -414,15 +414,27 @@ function WeatherForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
           <input className="input" value={cfg.weather_city || ''} onChange={(e) => patch({ weather_city: e.target.value })} placeholder="Ex.: São Paulo, SP" />
         </Field>
       )}
-      <Field label="Tema" hint="AUTOMÁTICO: o Céu animado mostra sol/nuvens de dia e vira noite estrelada (lua, montanhas, estrelas cadentes) quando escurece no local do clima. Noite/Aurora são sempre noturnos; Ondas troca de paleta dia/noite; Mínimo mostra só o número grande.">
+      <Field label="Tema" hint="AUTOMÁTICO e EM TEMPO REAL: o Céu animado muda com o clima atual (sol, nublado, chuva, trovoada, neve) e com a hora — de dia mostra sol/nuvens, quando escurece vira noite estrelada com lua, montanhas e estrelas cadentes. Noite/Aurora são sempre noturnos; Ondas troca de paleta dia/noite; Mínimo mostra só o número grande.">
         <div className="seg">
           {([
-            ['ceu', 'Céu (auto dia/noite)'], ['noite', 'Noite estrelada'], ['aurora', 'Aurora'], ['ondas', 'Ondas do mar'], ['padrao', 'Padrão'], ['minimalista', 'Mínimo'], ['detalhado', 'Detalhado']
+            ['ceu', 'Céu (auto tempo real)'], ['noite', 'Noite estrelada'], ['aurora', 'Aurora'], ['ondas', 'Ondas do mar'], ['padrao', 'Padrão'], ['minimalista', 'Mínimo'], ['detalhado', 'Detalhado']
           ] as Array<[string, string]>).map(([v, l]) => (
             <button key={v} className={(cfg.weather_theme || 'ceu') === v ? 'on' : ''} onClick={() => patch({ weather_theme: v as any })}>{l}</button>
           ))}
         </div>
       </Field>
+      <Field label="Imagem de fundo (opcional)" hint="PNG, JPG, JPEG, WEBP, GIF, SVG e BMP. Quando definida, substitui o fundo animado e as informações ficam por cima.">
+        <UploadField
+          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp"
+          label="Formatos aceitos: PNG, JPG, JPEG, WEBP, GIF, SVG, BMP"
+          value={cfg.weather_bg_image || ''}
+          validate={(f) => isImageFile(f.name) ? null : 'Formato não suportado. Use PNG, JPG, JPEG, WEBP, GIF, SVG ou BMP.'}
+          onUploaded={(url) => patch({ weather_bg_image: url })}
+        />
+      </Field>
+      {cfg.weather_bg_image && (
+        <button className="btn danger small" style={{ marginBottom: 12 }} onClick={() => patch({ weather_bg_image: '' })}>Remover imagem de fundo</button>
+      )}
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="muted">Mostrar relógio e data</span>
         <Toggle on={cfg.weather_show_clock ?? true} onChange={(v) => patch({ weather_show_clock: v })} />
