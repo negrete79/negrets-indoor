@@ -61,6 +61,7 @@ create table if not exists public.tickers (
   overlay boolean not null default false,
   active boolean not null default true,
   template text not null default 'classico',
+  effect text not null default 'none',
   created_at timestamptz not null default now()
 );
 
@@ -181,3 +182,4 @@ exception when duplicate_object then null; when undefined_object then null; end 
 -- Rodar de novo este arquivo inteiro e seguro (tudo e idempotente).
 -- ------------------------------------------------------------
 alter table public.tickers add column if not exists template text not null default 'classico';
+alter table public.tickers add column if not exists effect text not null default 'none';
