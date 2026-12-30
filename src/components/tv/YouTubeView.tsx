@@ -2,22 +2,37 @@ import { useEffect, useRef, useState } from 'react';
 import { SceneConfig } from '../../lib/types';
 import { loadYT } from '../../lib/youtube';
 
-// Regras de avanco:
-// - ENDED (terminou) avanca sempre;
+// Regras de avanco (nenhum timer fixo encerra um video tocando):
+// - ENDED (terminou de verdade) avanca, exceto quando loop=true (repete);
 // - fim configurado (cfg.end) avanca ao alcancar;
-// - o tempo configurado na cena e aplicado pelo TVPlayer (timer) e vale
-//   mesmo que o video seja mais longo;
-// - video indisponivel/privado (onError) pula para a proxima cena;
-// - video que trava sem progresso por 45s tambem pula.
-export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnded: () => void }) {
+// - rede de seguranca: t >= getDuration() - 0.6 (duracao REAL do player);
+//   getDuration() == 0 -> espera carregar, sem tempo padrao;
+// - video indisponivel/privado (onError) pula para o proximo slide;
+// - autoplay bloqueado: botao proprio pequeno e redondo no centro apos 5s;
+//   se em +10s ninguem clicou e nada tocou, pula o slide (antes de tocar).
+export default function YouTubeView({ cfg, onEnded, loop, paused }: {
+  cfg: SceneConfig; onEnded: () => void; loop?: boolean; paused?: boolean;
+}) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<any>(null);
-  const [blocked, setBlocked] = useState(false);
+  const [needPlay, setNeedPlay] = useState(false);
   const endedRef = useRef(false);
   const everPlayedRef = useRef(false);
   const realDurRef = useRef(0);
+  const loopRef = useRef(!!loop);
+  loopRef.current = !!loop;
 
   const vid = cfg.video_id;
+  const playingRef = useRef(false);
+
+  // pausar/retomar pelo controle da TV
+  useEffect(() => {
+    try {
+      if (!playerRef.current) return;
+      if (paused) playerRef.current.pauseVideo?.();
+      else playerRef.current.playVideo?.();
+    } catch { /* segue */ }
+  }, [paused]);
 
   useEffect(() => {
     if (!vid) return;
@@ -26,6 +41,8 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
     endedRef.current = false;
     everPlayedRef.current = false;
     realDurRef.current = 0;
+    playingRef.current = false;
+    setNeedPlay(false);
     // div novo a cada montagem: a API do YouTube substitui o elemento por um iframe
     const host = document.createElement('div');
     host.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
@@ -53,7 +70,8 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
           fs: 0,
           playsinline: 1,
           start,
-          loop: 0
+          loop: loopRef.current ? 1 : 0,
+          playlist: loopRef.current ? vid : undefined
         },
         events: {
           onReady: (e: any) => {
@@ -63,7 +81,6 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
               e.target.playVideo();
             } catch { /* segue */ }
             let lastT = -1;
-            let stallMs = 0;
             watch = setInterval(() => {
               try {
                 const p = playerRef.current;
@@ -72,66 +89,80 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
                 const st = p.getPlayerState();
                 if (st === 1) {
                   everPlayedRef.current = true;
-                  setBlocked(false);
+                  setNeedPlay(false);
                   const d = p.getDuration();
                   if (d > 0 && !realDurRef.current) realDurRef.current = d;
-                  // rede de seguranca para videos longos (3h+): se o ENDED nao
-                  // disparar na TV, o tempo real do player encerra a cena
-                  if (d > 0 && t >= d - 0.6) finish();
-                  // travou sem avancar? (rede/CDN) nao prende a playlist
-                  if (Math.abs(t - lastT) < 0.05) {
-                    stallMs += 700;
-                    if (stallMs > 45000) finish();
-                  } else {
-                    stallMs = 0;
+                  // rede de seguranca com duracao REAL: fim do video, sem timer fixo
+                  if (d > 0 && t >= d - 0.6) {
+                    if (loopRef.current) { try { p.seekTo(start || 0, true); } catch { /* segue */ } }
+                    else finish();
                   }
-                  lastT = t;
+                  if (end > start && t >= end) finish();
+                  if (Math.abs(t - lastT) > 0.05) lastT = t;
                 }
-                if (end > start && t >= end) finish();
               } catch { /* segue */ }
             }, 700);
           },
           onStateChange: (e: any) => {
             const YTST = (window as any).YT?.PlayerState || {};
-            if (e.data === 1) {
+            if (e.data === YTST.PLAYING) {
               everPlayedRef.current = true;
+              setNeedPlay(false);
               try {
                 const d = e.target.getDuration();
                 if (d > 0 && !realDurRef.current) realDurRef.current = d;
               } catch { /* segue */ }
             }
-            if (e.data === YTST.ENDED) finish();
+            if (e.data === YTST.ENDED) {
+              if (loopRef.current) {
+                try { e.target.seekTo(start || 0, true); e.target.playVideo(); } catch { /* segue */ }
+              } else finish();
+            }
           },
           onError: () => finish() // video privado/indisponivel/removido: pula
         }
       });
     }).catch(() => finish());
 
-    // se nunca comecou a tocar, nao prende a playlist
-    const watchdog = setTimeout(() => {
-      if (!everPlayedRef.current) {
-        setBlocked(true);
-        finish();
+    // autoplay bloqueado? 5s sem tocar mostra botao proprio; 15s pula o slide.
+    // Nada disto corta um video que ja esta tocando.
+    const playTimer = setTimeout(() => {
+      if (!everPlayedRef.current && alive) {
+        setNeedPlay(true);
+        const skipTimer = setTimeout(() => {
+          if (!everPlayedRef.current && alive) finish();
+        }, 10000);
+        (window as any).__ytSkip = skipTimer;
       }
-    }, 30000);
+    }, 5000);
+    (window as any).__ytPlayTimer = playTimer;
 
     return () => {
       alive = false;
-      clearTimeout(watchdog);
+      clearTimeout(playTimer);
+      try { clearTimeout((window as any).__ytSkip); } catch { /* segue */ }
       if (watch) clearInterval(watch);
       try { playerRef.current?.destroy?.(); } catch { /* segue */ }
       playerRef.current = null;
       try { host.remove(); } catch { /* segue */ }
     };
-  }, [vid, cfg.start, cfg.end, cfg.mute, cfg.play_full]);
+  }, [vid, cfg.start, cfg.end, cfg.mute, cfg.play_full, loop]);
 
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-      {blocked && (
-        <div style={{ position: 'absolute', bottom: 20, left: 20, color: '#9CA3AF', fontSize: 14 }}>
-          Toque na tela para autorizar o áudio
-        </div>
+      {needPlay && (
+        <button
+          className="yt-play-btn"
+          title="Tocar"
+          onClick={(ev) => {
+            ev.stopPropagation();
+            try { playerRef.current?.unMute?.(); playerRef.current?.playVideo?.(); } catch { /* segue */ }
+            setNeedPlay(false);
+          }}
+        >
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+        </button>
       )}
     </div>
   );

@@ -9,18 +9,20 @@ import BannerView from './BannerView';
 import ZoneLayout from './ZoneLayout';
 import { ClockView } from './ClockView';
 
-export default function SceneView({ scene, orientation, scenes, onEnded, tickers }: {
+export default function SceneView({ scene, orientation, scenes, onEnded, tickers, loop, paused }: {
   scene: Scene;
   orientation: Orientation;
   scenes: Scene[];
   onEnded: () => void;
   tickers: Ticker[];
+  loop?: boolean;
+  paused?: boolean;
 }) {
   const cfg = scene.config || {};
 
   switch (scene.type) {
-    case 'youtube': return <YouTubeView cfg={cfg} onEnded={onEnded} />;
-    case 'video': return <VideoView cfg={cfg} onEnded={onEnded} />;
+    case 'youtube': return <YouTubeView cfg={cfg} onEnded={onEnded} loop={loop} paused={paused} />;
+    case 'video': return <VideoView cfg={cfg} onEnded={onEnded} loop={loop} paused={paused} />;
     case 'image': return <ImageView cfg={cfg} />;
     case 'text': return <TextView cfg={cfg} />;
     case 'weather': return <WeatherView cfg={cfg} orientation={orientation} />;
@@ -36,7 +38,7 @@ function videoFilterStyle(cfg: SceneConfig): React.CSSProperties {
   return { background: cfg.bg || '#000' };
 }
 
-function VideoView({ cfg, onEnded }: { cfg: SceneConfig; onEnded: () => void }) {
+function VideoView({ cfg, onEnded, loop, paused }: { cfg: SceneConfig; onEnded: () => void; loop?: boolean; paused?: boolean }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   const firedRef = useRef(false);
 
@@ -48,9 +50,24 @@ function VideoView({ cfg, onEnded }: { cfg: SceneConfig; onEnded: () => void }) 
     el.play().catch(() => { /* autoplay bloqueado: espera interacao */ });
   }, [cfg.video_url, cfg.video_mute]);
 
+  // pausar/retomar pelo controle da TV
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (paused) el.pause();
+    else el.play().catch(() => { /* segue */ });
+  }, [paused]);
+
   function handleEnded() {
     if (firedRef.current) return;
     firedRef.current = true;
+    if (loop) {
+      // item unico de video: repete sozinho para sempre
+      firedRef.current = false;
+      const el = ref.current;
+      if (el) { el.currentTime = 0; el.play().catch(() => { /* segue */ }); }
+      return;
+    }
     onEnded();
   }
 
@@ -60,9 +77,10 @@ function VideoView({ cfg, onEnded }: { cfg: SceneConfig; onEnded: () => void }) 
         <video
           ref={ref}
           src={cfg.video_url}
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
           playsInline
           autoPlay
+          loop={loop}
           muted={cfg.video_mute ?? true}
           onEnded={handleEnded}
           onError={() => setTimeout(handleEnded, 1000)}
