@@ -65,15 +65,25 @@ function Flakes() {
   );
 }
 
-// Tema "ceu" durante o DIA (ou tempo real: sol, nuvens, chuva, neve, tempestade)
+// Fundo muda em tempo real conforme o clima atual (dia)
+const DAY_BG: Record<SkyKind, string> = {
+  sun: 'linear-gradient(180deg,#0EA5E9 0%,#7DD3FC 100%)',
+  cloud: 'linear-gradient(180deg,#7C8BA1 0%,#B6C2D2 100%)',
+  rain: 'linear-gradient(180deg,#2B3A52 0%,#46597A 100%)',
+  snow: 'linear-gradient(180deg,#8FB8E8 0%,#DCEBFA 100%)',
+  storm: 'linear-gradient(180deg,#0B1120 0%,#1E293B 100%)'
+};
+
+// Tema "ceu" durante o DIA: sol, nublado, chuva, neve ou tempestade em tempo real
 export function SkyLayer({ kind }: { kind: SkyKind }) {
+  const gloomy = kind === 'rain' || kind === 'storm';
   return (
-    <div className="sky-layer" style={{ background: 'linear-gradient(180deg,#0EA5E9 0%,#7DD3FC 100%)' }}>
+    <div className="sky-layer" style={{ background: DAY_BG[kind] }}>
       {(kind === 'sun' || kind === 'cloud') && (
         <div className="sky-sun" style={{ top: '7%', right: '9%' }}>{wmoIcon(0, 170)}</div>
       )}
-      <Clouds count={kind === 'sun' ? 2 : 3} />
-      {(kind === 'rain' || kind === 'storm') && <Drops />}
+      <Clouds dark={gloomy} count={kind === 'sun' ? 2 : 3} />
+      {gloomy && <Drops />}
       {kind === 'snow' && <Flakes />}
       {kind === 'storm' && <div className="sky-flash" />}
     </div>

@@ -75,6 +75,9 @@ export default function YouTubeView({ cfg, onEnded }: { cfg: SceneConfig; onEnde
                   setBlocked(false);
                   const d = p.getDuration();
                   if (d > 0 && !realDurRef.current) realDurRef.current = d;
+                  // rede de seguranca para videos longos (3h+): se o ENDED nao
+                  // disparar na TV, o tempo real do player encerra a cena
+                  if (d > 0 && t >= d - 0.6) finish();
                   // travou sem avancar? (rede/CDN) nao prende a playlist
                   if (Math.abs(t - lastT) < 0.05) {
                     stallMs += 700;

@@ -48,20 +48,28 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
   const night = !data.isDay;
   const animated = theme === 'ceu' || theme === 'noite' || theme === 'aurora' || theme === 'ondas';
   const detailed = theme === 'detalhado';
+  const bgImg = (cfg.weather_bg_image || '').trim();
 
   let sky: JSX.Element | null = null;
-  if (theme === 'ceu') sky = night ? <NightLayer kind={kind} /> : <SkyLayer kind={kind} />;
-  else if (theme === 'noite') sky = <NightLayer kind={kind} always />;
-  else if (theme === 'aurora') sky = <AuroraLayer />;
-  else if (theme === 'ondas') sky = <SeaLayer night={night} />;
+  if (!bgImg) {
+    if (theme === 'ceu') sky = night ? <NightLayer kind={kind} /> : <SkyLayer kind={kind} />;
+    else if (theme === 'noite') sky = <NightLayer kind={kind} always />;
+    else if (theme === 'aurora') sky = <AuroraLayer />;
+    else if (theme === 'ondas') sky = <SeaLayer night={night} />;
+  }
 
   return (
-    <div className="wv-root" style={animated ? { background: '#0B1220' } : { background: cfg.bg || 'linear-gradient(160deg,#0F172A,#064E3B)' }}>
+    <div className="wv-root" style={bgImg
+      ? { background: '#000' }
+      : (animated ? { background: '#0B1220' } : { background: cfg.bg || 'linear-gradient(160deg,#0F172A,#064E3B)' })}>
+      {bgImg && (
+        <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bgImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+      )}
       {sky}
       <div
         key={data.updated_at}
         className="wv wv-data-in"
-        style={animated ? { textShadow: '0 2px 14px rgba(0,0,0,.6)' } : undefined}
+        style={(animated || !!bgImg) ? { textShadow: '0 2px 14px rgba(0,0,0,.6)' } : undefined}
       >
         <div className="wv-main">
           <div style={{ display: 'flex', alignItems: 'center', gap: '3vmin' }}>
@@ -83,7 +91,7 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
         </div>
         <div className="wv-fore">
           {data.daily.map((d, i) => (
-            <div className="wv-day" key={d.date} style={animated ? { background: 'rgba(10,20,38,.55)' } : undefined}>
+            <div className="wv-day" key={d.date} style={(animated || !!bgImg) ? { background: 'rgba(10,20,38,.55)' } : undefined}>
               <div>{new Date(d.date + 'T12:00:00').toLocaleDateString('pt-BR', detailed ? { weekday: 'long', day: '2-digit', month: 'short' } : { weekday: 'short' })}</div>
               {wmoIcon(d.code, 56)}
               <div><b>{d.max}°</b> / {d.min}°</div>
