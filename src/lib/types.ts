@@ -213,6 +213,13 @@ export interface WeatherDay {
   code: number;
 }
 
+export interface WeatherHour {
+  time: string;
+  temp: number;
+  code: number;
+  pop: number; // probabilidade de precipitacao (%)
+}
+
 export interface WeatherData {
   city: string;
   temp: number;
@@ -224,6 +231,11 @@ export interface WeatherData {
   code: number;
   isDay: number; // 1 = dia, 0 = noite
   daily: WeatherDay[];
+  hourly?: WeatherHour[];
+  sunrise?: string;
+  sunset?: string;
+  uv?: number;
+  pop?: number;
   updated_at: number;
 }
 

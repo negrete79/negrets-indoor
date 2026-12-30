@@ -1,4 +1,4 @@
-import { WeatherData, WeatherDay } from './types';
+import { WeatherData, WeatherDay, WeatherHour } from './types';
 
 export interface Coords { lat: number; lon: number; city: string }
 
@@ -96,7 +96,9 @@ export async function fetchWeather(mode: 'gps' | 'ip' | 'city', city: string): P
   const d = await jsonFetch(
     `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}` +
     `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day` +
-    `&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=5&timezone=auto`
+    `&hourly=temperature_2m,weather_code,precipitation_probability` +
+    `&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,uv_index_max,precipitation_probability_max` +
+    `&forecast_days=5&timezone=auto`
   );
   const daily: WeatherDay[] = (d.daily?.time || []).map((t: string, i: number) => ({
     date: t,
@@ -104,6 +106,21 @@ export async function fetchWeather(mode: 'gps' | 'ip' | 'city', city: string): P
     max: Math.round(d.daily.temperature_2m_max[i]),
     code: d.daily.weather_code[i]
   }));
+  // proximas 7 horas a partir de agora (timezone local do local consultado)
+  const nowMs = Date.now();
+  const hourly: WeatherHour[] = [];
+  const ht = d.hourly?.time || [];
+  for (let i = 0; i < ht.length && hourly.length < 7; i++) {
+    if (new Date(ht[i]).getTime() + 55 * 60000 >= nowMs) {
+      hourly.push({
+        time: ht[i],
+        temp: Math.round(d.hourly.temperature_2m[i]),
+        code: d.hourly.weather_code[i],
+        pop: Math.round(d.hourly.precipitation_probability?.[i] ?? 0)
+      });
+    }
+  }
+
   return {
     city: c.city,
     temp: Math.round(d.current.temperature_2m),
@@ -115,6 +132,11 @@ export async function fetchWeather(mode: 'gps' | 'ip' | 'city', city: string): P
     code: d.current.weather_code,
     isDay: (d.current.is_day ?? 1) as number,
     daily,
+    hourly,
+    sunrise: d.daily?.sunrise?.[0] || '',
+    sunset: d.daily?.sunset?.[0] || '',
+    uv: Math.round(d.daily?.uv_index_max?.[0] ?? 0),
+    pop: Math.round(d.daily?.precipitation_probability_max?.[0] ?? 0),
     updated_at: Date.now()
   };
 }
