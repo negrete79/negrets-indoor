@@ -423,12 +423,13 @@ function WeatherForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
           ))}
         </div>
       </Field>
-      <Field label="Imagem de fundo (opcional)" hint="PNG, JPG, JPEG, WEBP, GIF, SVG e BMP. Quando definida, substitui o fundo animado e as informações ficam por cima.">
+      <Field label="Imagem de fundo (opcional)" hint="PNG, JPG, JPEG, WEBP, GIF, SVG e BMP. É convertida para JPG automaticamente (TV Box não abre WEBP direito) e salva com URL pública.">
         <UploadField
           accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp"
-          label="Formatos aceitos: PNG, JPG, JPEG, WEBP, GIF, SVG, BMP"
+          label="Formatos aceitos: PNG, JPG, JPEG, WEBP, GIF, SVG, BMP — convertida para JPG no upload"
           value={cfg.weather_bg_image || ''}
           validate={(f) => isImageFile(f.name) ? null : 'Formato não suportado. Use PNG, JPG, JPEG, WEBP, GIF, SVG ou BMP.'}
+          asJpeg
           onUploaded={(url) => patch({ weather_bg_image: url })}
         />
       </Field>
@@ -465,8 +466,8 @@ function RssForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<SceneCon
 
   return (
     <>
-      <Field label="Link do feed RSS" hint="Aceita vários feeds separados por ; — de 4 em 4 manchetes de cada, misturadas. Ex.: https://site.com/rss;https://outro.com/feed">
-        <input className="input" value={cfg.rss_url || ''} onChange={(e) => patch({ rss_url: e.target.value })} placeholder="https://g1.globo.com/rss/g1/" />
+      <Field label="Link do feed RSS" hint="Aceita vários feeds separados por ; — de 4 em 4 manchetes de cada, misturadas. Feed com fotos: https://playmakerbrasil.com.br/feed/">
+        <input className="input" value={cfg.rss_url || ''} onChange={(e) => patch({ rss_url: e.target.value })} placeholder="https://playmakerbrasil.com.br/feed/" />
       </Field>
       <div className="row" style={{ marginBottom: 14 }}>
         <div className="field grow" style={{ margin: 0 }}>

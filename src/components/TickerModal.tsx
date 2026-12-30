@@ -82,7 +82,7 @@ export default function TickerModal({ initial, onClose, onSave }: {
           )}
           {t.source === 'rss' && (
             <Field label="Feed do letreiro" hint="Cole aqui o link RSS só para o letreiro (aceita vários separados por ;) — independente das cenas">
-              <input className="input" value={t.text || ''} onChange={(e) => set({ text: e.target.value })} placeholder="https://g1.globo.com/rss/g1/" />
+              <input className="input" value={t.text || ''} onChange={(e) => set({ text: e.target.value })} placeholder="https://playmakerbrasil.com.br/feed/" />
             </Field>
           )}
           {t.source === 'weather' && (

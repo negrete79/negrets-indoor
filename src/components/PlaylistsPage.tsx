@@ -189,6 +189,9 @@ export default function PlaylistsPage() {
                   <div style={{ minWidth: 130, flex: '1 1 160px' }}>
                     <b>{s.name || TYPE_LABEL[s.type]}</b>
                     <div className="muted">{TYPE_LABEL[s.type] || s.type}</div>
+                    {s.type === 'rss' && s.config?.rss_url && (
+                      <div className="hint" style={{ wordBreak: 'break-all' }} title="RSS salvo nesta cena">RSS: {s.config.rss_url}</div>
+                    )}
                   </div>
                   <div className="row" style={{ gap: 6 }}>
                     <input className="input" style={{ width: 74, padding: '6px 8px' }} type="number" min={0} max={3600}
@@ -218,6 +221,9 @@ export default function PlaylistsPage() {
                     <b style={{ minWidth: 100, flex: '1 1 140px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {t.source === 'manual' ? t.text : t.source === 'rss' ? 'Manchetes RSS' : 'Clima'}
                     </b>
+                    {t.source === 'rss' && (
+                      <span className="hint" style={{ flex: '1 1 200px', wordBreak: 'break-all' }} title="RSS salvo no letreiro">RSS: {t.text || '(vazio)'}</span>
+                    )}
                     <span className="chip gray">{t.pos}{t.overlay ? ' + fixo' : ''}</span>
                     <span className="chip gray">{t.direction}</span>
                     <ToggleMini on={t.active} onChange={(v) => supabase.from('tickers').update({ active: v }).eq('id', t.id).then(refreshScenes)} />

@@ -1,6 +1,6 @@
 import React, { ErrorInfo, ReactNode, useState } from 'react';
 import { uid } from '../lib/utils';
-import { supabase, uploadMedia } from '../lib/supabase';
+import { supabase, uploadMedia, uploadMediaAsJpeg } from '../lib/supabase';
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return (
@@ -43,8 +43,8 @@ export function RangeRow({ label, value, min, max, step, unit, onChange }: {
   );
 }
 
-export function UploadField({ accept, label, value, onUploaded, validate }: {
-  accept: string; label: string; value: string; onUploaded: (url: string, file: File) => void; validate?: (f: File) => string | null;
+export function UploadField({ accept, label, value, onUploaded, validate, asJpeg }: {
+  accept: string; label: string; value: string; onUploaded: (url: string, file: File) => void; validate?: (f: File) => string | null; asJpeg?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -60,7 +60,7 @@ export function UploadField({ accept, label, value, onUploaded, validate }: {
     }
     setBusy(true);
     try {
-      const url = await uploadMedia(f);
+      const url = asJpeg ? await uploadMediaAsJpeg(f) : await uploadMedia(f);
       onUploaded(url, f);
     } catch (ex: any) { setErr(ex.message || 'Falha no upload'); }
     setBusy(false);
