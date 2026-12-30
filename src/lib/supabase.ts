@@ -35,8 +35,8 @@ export function isImageFile(name: string): boolean {
 }
 
 // Upload de imagem de fundo convertendo para JPEG: TV Box nao abre WEBP
-// direito, e JPEG e aceito por todos os navegadores de TV. Limite 1920px.
-export async function uploadMediaAsJpeg(file: File, maxSide = 1920): Promise<string> {
+// direito, e JPEG e aceito por todos os navegadores de TV. Limite 1280px.
+export async function uploadMediaAsJpeg(file: File, maxSide = 1280): Promise<string> {
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {

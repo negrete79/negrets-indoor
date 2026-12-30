@@ -97,11 +97,20 @@ export interface Scene {
   created_at?: string;
 }
 
+export interface PlaylistSide {
+  enabled?: boolean;
+  type?: 'none' | 'clock' | 'weather' | 'logo' | 'text';
+  text?: string;
+  logo_url?: string;
+}
+
 export interface Playlist {
   id: string;
   name: string;
   orientation: Orientation;
   active: boolean;
+  side_left?: PlaylistSide | null;
+  side_right?: PlaylistSide | null;
   created_at?: string;
 }
 

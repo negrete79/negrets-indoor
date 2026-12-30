@@ -3,7 +3,7 @@ export function cls(...parts: Array<string | false | null | undefined>): string 
 }
 
 // Versao exibida no painel: se o numero nao aparecer, o deploy esta antigo.
-export const APP_VERSION = '1.7.1';
+export const APP_VERSION = '1.8.0';
 
 // ---------- Link publico das TVs ----------
 

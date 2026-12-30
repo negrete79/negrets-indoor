@@ -49,13 +49,26 @@ export function wmoIcon(code: number, size = 64): JSX.Element {
 }
 
 async function jsonFetch(url: string, timeout = 12000): Promise<any> {
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), timeout);
-  try {
-    const r = await fetch(url, { signal: ctl.signal });
-    if (!r.ok) throw new Error('http ' + r.status);
-    return await r.json();
-  } finally { clearTimeout(t); }
+  // 3 tentativas com pausa em 429/5xx (limite de taxa da API e lentidao de TV)
+  let lastErr: any = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (!r.ok) throw new Error('http ' + r.status);
+      return await r.json();
+    } catch (e: any) {
+      lastErr = e;
+      const status = String(e?.message || '');
+      if (status.includes('429') || status.includes('503') || status.includes('500')) {
+        await new Promise((res) => setTimeout(res, 2500 * (attempt + 1)));
+      } else {
+        throw e; // erro definitivo (offline, abort) nao re-tenta
+      }
+    } finally { clearTimeout(t); }
+  }
+  throw lastErr;
 }
 
 export async function geocodeCity(name: string): Promise<Coords> {
