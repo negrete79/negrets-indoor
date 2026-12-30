@@ -460,3 +460,7 @@ a { color: var(--green-d); }
   .list-row { gap: 8px; padding: 10px; }
   .field { margin-bottom: 12px; }
 }
+
+/* botao de girar a tela na TV (some quando o cursor fica parado) */
+.tv-rotate { position: absolute; top: 12px; right: 12px; z-index: 70; background: rgba(0,0,0,.6); color: #fff; border: 1px solid rgba(255,255,255,.28); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; cursor: pointer; transition: opacity 1s; }
+.tv-root.tv-hidden-cursor .tv-rotate { opacity: 0 !important; pointer-events: none; }
