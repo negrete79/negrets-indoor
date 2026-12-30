@@ -188,7 +188,10 @@ function YouTubeForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
           <Toggle on={cfg.play_full ?? true} onChange={(v) => patch({ play_full: v })} />
         </div>
       </div>
-      <div className="hint" style={{ marginBottom: 14 }}>Fim 0 = vai até o final do vídeo. Com "Tocar até o fim" ligado, a cena termina quando o YouTube terminar.</div>
+      <div className="hint" style={{ marginBottom: 14 }}>
+        <b>Tocar até o fim LIGADO (padrão):</b> o vídeo roda COMPLETO — de 28 segundos a 3 horas — e a cena avança sozinha quando o YouTube terminar. O tempo da cena é ignorado neste modo.
+        <br /><b>Desligado:</b> o vídeo é cortado no tempo da cena (ex.: 28 segundos).
+      </div>
     </>
   );
 }
@@ -411,12 +414,12 @@ function WeatherForm({ cfg, patch }: { cfg: SceneConfig; patch: (p: Partial<Scen
           <input className="input" value={cfg.weather_city || ''} onChange={(e) => patch({ weather_city: e.target.value })} placeholder="Ex.: São Paulo, SP" />
         </Field>
       )}
-      <Field label="Tema" hint="Céu animado acompanha o tempo real e, quando escurece, vira noite estrelada com lua, montanhas e estrelas cadentes. Noite, Aurora e Ondas são cenas sempre animadas; Minimalista mostra só o número grande.">
+      <Field label="Tema" hint="AUTOMÁTICO: o Céu animado mostra sol/nuvens de dia e vira noite estrelada (lua, montanhas, estrelas cadentes) quando escurece no local do clima. Noite/Aurora são sempre noturnos; Ondas troca de paleta dia/noite; Mínimo mostra só o número grande.">
         <div className="seg">
           {([
-            ['padrao', 'Padrão'], ['ceu', 'Céu animado'], ['noite', 'Noite estrelada'], ['aurora', 'Aurora'], ['ondas', 'Ondas do mar'], ['minimalista', 'Mínimo'], ['detalhado', 'Detalhado']
+            ['ceu', 'Céu (auto dia/noite)'], ['noite', 'Noite estrelada'], ['aurora', 'Aurora'], ['ondas', 'Ondas do mar'], ['padrao', 'Padrão'], ['minimalista', 'Mínimo'], ['detalhado', 'Detalhado']
           ] as Array<[string, string]>).map(([v, l]) => (
-            <button key={v} className={(cfg.weather_theme || 'padrao') === v ? 'on' : ''} onClick={() => patch({ weather_theme: v as any })}>{l}</button>
+            <button key={v} className={(cfg.weather_theme || 'ceu') === v ? 'on' : ''} onClick={() => patch({ weather_theme: v as any })}>{l}</button>
           ))}
         </div>
       </Field>

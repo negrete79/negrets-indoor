@@ -60,6 +60,14 @@ export default function TickerModal({ initial, onClose, onSave }: {
               ))}
             </div>
           </Field>
+          <Field label="Efeito das letras" hint="Animação aplicada ao texto do letreiro. Colorido troca as cores em arco-íris; Brilho pulsa; Piscante alterna.">
+            <div className="seg">
+              <button className={(t.effect || 'none') === 'none' ? 'on' : ''} onClick={() => set({ effect: 'none' })}>Nenhum</button>
+              <button className={t.effect === 'glow' ? 'on' : ''} onClick={() => set({ effect: 'glow' })}>Brilho</button>
+              <button className={t.effect === 'color' ? 'on' : ''} onClick={() => set({ effect: 'color' })}>Colorido</button>
+              <button className={t.effect === 'blink' ? 'on' : ''} onClick={() => set({ effect: 'blink' })}>Piscante</button>
+            </div>
+          </Field>
           <Field label="Conteúdo">
             <div className="seg">
               <button className={(t.source || 'manual') === 'manual' ? 'on' : ''} onClick={() => set({ source: 'manual' })}>Texto digitado</button>
