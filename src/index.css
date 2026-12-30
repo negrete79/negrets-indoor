@@ -275,6 +275,42 @@ a { color: var(--green-d); }
 @keyframes waveBob { from { transform: translateX(-1.4%) translateY(0); } to { transform: translateX(1.4%) translateY(.9vmin); } }
 .sea-glow { position: absolute; bottom: 10vmin; width: 9vmin; height: 34vmin; filter: blur(2vmin); background: linear-gradient(180deg, rgba(250,204,21,.4), rgba(250,204,21,0)); }
 
+/* clima premium (tema padrao, estilo widget Windows 11) */
+.pw { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 3vmin 3.5vmin; gap: 2.2vmin; color: #fff; z-index: 2; }
+.pw-glass { background: rgba(10,16,28,.42); border: 1px solid rgba(255,255,255,.18); border-radius: 1.8vmin; backdrop-filter: blur(2.6vmin); -webkit-backdrop-filter: blur(2.6vmin); box-shadow: 0 1vmin 3.5vmin rgba(0,0,0,.35); }
+.pw-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2vmin; }
+.pw-cityname { font-size: 3.4vmin; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.pw-sub { font-size: 1.9vmin; color: rgba(255,255,255,.75); margin-top: .4vmin; }
+.pw-clockblock { text-align: right; }
+.pw-sunline { font-size: 1.9vmin; color: rgba(255,255,255,.75); margin-top: .9vmin; }
+.pw-mid { display: flex; align-items: stretch; gap: 2.2vmin; flex-wrap: wrap; }
+.pw-now { display: flex; align-items: center; gap: 2.4vmin; min-width: 34vmin; }
+.pw-temp { font-size: 11vmin; font-weight: 800; line-height: 1; text-shadow: 0 2px 16px rgba(0,0,0,.45); }
+.pw-cond { font-size: 3.2vmin; font-weight: 700; }
+.pw-feels { font-size: 2.4vmin; color: rgba(255,255,255,.8); }
+.pw-metrics { display: flex; align-items: center; padding: 1.8vmin 2vmin; gap: 2.4vmin; }
+.pw-metric { display: flex; align-items: center; gap: 1.2vmin; padding: 0 2vmin; border-left: 1px solid rgba(255,255,255,.2); }
+.pw-metric:first-child { border-left: none; }
+.pw-mtxt { display: flex; flex-direction: column; }
+.pw-ml { font-size: 1.7vmin; color: rgba(255,255,255,.7); }
+.pw-mv { font-size: 2.3vmin; font-weight: 800; }
+.pw-hourly { padding: 1.8vmin 2vmin; flex: 1; min-width: 40vmin; }
+.pw-ct { font-size: 1.8vmin; font-weight: 700; letter-spacing: .2vmin; color: rgba(255,255,255,.8); margin-bottom: 1.2vmin; }
+.pw-hrow, .pw-drow { display: flex; gap: .8vmin; }
+.pw-hcell, .pw-dcell { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .6vmin; padding: 1vmin .8vmin; border-radius: 1.2vmin; }
+.pw-hcell.now, .pw-dcell.now { background: rgba(255,255,255,.14); }
+.pw-hlabel { font-size: 1.9vmin; font-weight: 700; color: rgba(255,255,255,.85); }
+.pw-hval { font-size: 2.4vmin; font-weight: 800; }
+.pw-hpop { font-size: 1.7vmin; color: #7DD3FC; }
+.pw-daily { padding: 1.8vmin 2vmin; margin-top: auto; }
+.pw-drow { display: flex; gap: .8vmin; }
+.pw-dval { font-size: 2.3vmin; }
+.pw-range { position: relative; width: 100%; height: .9vmin; border-radius: 1vmin; background: rgba(255,255,255,.18); overflow: hidden; }
+.pw-range span { position: absolute; top: 0; bottom: 0; border-radius: 1vmin; background: linear-gradient(90deg, #60A5FA, #34D399, #FBBF24); }
+.pw-trees { position: absolute; left: 0; right: 0; bottom: 23%; height: 4vmin; }
+.pw-water { position: absolute; left: 0; right: 0; bottom: 0; height: 23%; background: linear-gradient(180deg, rgba(10,22,40,.9), rgba(3,8,16,.97)); }
+.pw-water-hl { position: absolute; inset: 0; }
+
 /* letreiro - efeitos animados nas letras */
 .tk-fx-glow { animation: tkGlow 2s ease-in-out infinite; }
 @keyframes tkGlow { 0%, 100% { text-shadow: 0 0 6px currentColor; } 50% { text-shadow: 0 0 18px currentColor, 0 0 32px currentColor; } }
