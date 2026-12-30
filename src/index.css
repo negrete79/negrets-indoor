@@ -275,6 +275,14 @@ a { color: var(--green-d); }
 @keyframes waveBob { from { transform: translateX(-1.4%) translateY(0); } to { transform: translateX(1.4%) translateY(.9vmin); } }
 .sea-glow { position: absolute; bottom: 10vmin; width: 9vmin; height: 34vmin; filter: blur(2vmin); background: linear-gradient(180deg, rgba(250,204,21,.4), rgba(250,204,21,0)); }
 
+/* letreiro - efeitos animados nas letras */
+.tk-fx-glow { animation: tkGlow 2s ease-in-out infinite; }
+@keyframes tkGlow { 0%, 100% { text-shadow: 0 0 6px currentColor; } 50% { text-shadow: 0 0 18px currentColor, 0 0 32px currentColor; } }
+.tk-fx-color { background: linear-gradient(90deg, #F87171, #FBBF24, #34D399, #60A5FA, #C084FC, #F87171); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: tkRainbow 6s linear infinite; }
+@keyframes tkRainbow { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+.tk-fx-blink { animation: tkBlink 1.2s step-end infinite; }
+@keyframes tkBlink { 0%, 70% { opacity: 1; } 71%, 100% { opacity: .3; } }
+
 /* cena site */
 .site-warn { background: rgba(255,255,255,.06); border: 1px solid rgba(34,197,94,.4); border-radius: 3vmin; padding: 5vmin 7vmin; display: flex; flex-direction: column; align-items: center; gap: 2.2vmin; text-align: center; color: #fff; max-width: 90%; }
 .site-warn-host { font-size: 5vmin; font-weight: 900; word-break: break-all; }
