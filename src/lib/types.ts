@@ -132,7 +132,8 @@ export interface Ticker {
   separator: string;
   overlay: boolean;
   active: boolean;
-  template?: string; // classico | claro | destaque | minimalista (padrao: classico)
+  template?: string; // classico | claro | destaque | minimalista | urgente | azul | dourado | neon
+  effect?: string; // none | glow | color | blink (efeito animado nas letras)
 }
 
 export interface Partner {
@@ -235,7 +236,8 @@ export interface RssItem {
 
 export const FONTS = [
   'Inter', 'Poppins', 'Montserrat', 'Oswald', 'Bebas Neue', 'Anton',
-  'Roboto Condensed', 'Playfair Display', 'Lobster', 'Dancing Script', 'Georgia', 'Arial'
+  'Roboto Condensed', 'Playfair Display', 'Lobster', 'Dancing Script', 'Georgia', 'Arial',
+  'Righteous', 'Bungee', 'Pacifico', 'Shrikhand', 'Archivo Black', 'Rubik Mono One'
 ];
 
 export const TRANSITIONS = ['fade', 'slide', 'zoom', 'none'];
@@ -259,7 +261,7 @@ export function newSceneConfig(type: SceneType): SceneConfig {
   if (type === 'video') Object.assign(base, { video_mute: true });
   if (type === 'image') Object.assign(base, { fit: 'cover', rotate: 0, flip_h: false, flip_v: false, radius: 0, border_w: 0, border_color: '#FFFFFF', opacity: 100, filters: { ...DEFAULT_FILTERS } });
   if (type === 'text') Object.assign(base, { text: '', font_family: 'Inter', font_size: 90, font_color: '#FFFFFF', highlight_color: '#22C55E', bold: true, italic: false, align: 'center', shadow: true, outline: false, outline_color: '#000000', text_bg_color: '#111827', text_bg_opacity: 0, gradient: false, gradient_color: '#22C55E', padding_v: 30 });
-  if (type === 'weather') Object.assign(base, { weather_mode: 'ip', weather_city: '', weather_show_clock: true, weather_theme: 'padrao' });
+  if (type === 'weather') Object.assign(base, { weather_mode: 'ip', weather_city: '', weather_show_clock: true, weather_theme: 'ceu' });
   if (type === 'rss') Object.assign(base, { rss_url: '', rss_label: '', rss_rotate: 12 });
   if (type === 'site') Object.assign(base, { site_url: '', site_zoom: 100, site_refresh_min: 0, site_scroll: false, site_scroll_speed: 40, bg: '#FFFFFF' });
   return base;
