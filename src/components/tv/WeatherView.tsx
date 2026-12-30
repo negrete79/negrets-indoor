@@ -3,6 +3,7 @@ import { SceneConfig, WeatherData, Orientation } from '../../lib/types';
 import { fetchWeather, wmoDesc, wmoKind, wmoIcon } from '../../lib/weather';
 import { ClockView } from './ClockView';
 import { SkyLayer, NightLayer, AuroraLayer, SeaLayer, SkyKind } from './SkyLayers';
+import PremiumWeather from './PremiumWeather';
 
 export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; orientation: Orientation }) {
   const [data, setData] = useState<WeatherData | null>(null);
@@ -49,6 +50,18 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
   const animated = theme === 'ceu' || theme === 'noite' || theme === 'aurora' || theme === 'ondas';
   const detailed = theme === 'detalhado';
   const bgImg = (cfg.weather_bg_image || '').trim();
+
+  // tema PADRAO: layout premium estilo widget Windows 11
+  if (theme === 'padrao') {
+    return (
+      <div className="wv-root" style={{ background: '#0A1428' }}>
+        {bgImg
+          ? <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bgImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+          : null}
+        <PremiumWeather data={data} night={night} kind={kind} orientation={orientation} cfg={cfg} />
+      </div>
+    );
+  }
 
   let sky: JSX.Element | null = null;
   if (!bgImg) {
