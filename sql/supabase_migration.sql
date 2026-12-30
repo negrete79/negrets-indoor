@@ -187,3 +187,8 @@ alter table public.tickers add column if not exists effect text not null default
 -- Zonas laterais da TV (esquerda e direita), configuraveis por playlist
 alter table public.playlists add column if not exists side_left jsonb;
 alter table public.playlists add column if not exists side_right jsonb;
+
+-- Rotacao fisica da tela da TV: 0, 90, 180, 270 (pode ser comandada pela TV deslogada)
+alter table public.tvs add column if not exists rotation integer not null default 0;
+revoke update on public.tvs from anon;
+grant update (last_seen, rotation) on public.tvs to anon;
