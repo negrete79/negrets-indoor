@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SceneConfig, RssItem } from '../../lib/types';
-import { fetchRss } from '../../lib/rss';
+import { fetchRss, enrichOgImages } from '../../lib/rss';
 
 export default function RssView({ cfg, onEnded }: { cfg: SceneConfig; onEnded?: () => void }) {
   const [items, setItems] = useState<RssItem[]>([]);
@@ -15,21 +15,22 @@ export default function RssView({ cfg, onEnded }: { cfg: SceneConfig; onEnded?: 
     async function load() {
       try {
         const it = await fetchRss(cfg.rss_url!);
-        if (alive && it.length) {
-          setItems(it);
-          setIdx((i) => i % it.length);
+        // completa fotos que o feed nao trouxe com a og:image da noticia
+        const full = await enrichOgImages(it);
+        if (alive && full.length) {
+          setItems(full);
+          setIdx((i) => i % full.length);
           setFailed(false);
           gotRef.current = true;
-          // conseguiu carregar: diminui o ritmo para a cada 10 minutos
           clearInterval(ivRef.current);
           ivRef.current = setInterval(load, 600000);
         }
       } catch {
-        if (alive) setFailed(true); // mostra o que tiver (cache); o retry continua rodando
+        if (alive) setFailed(true); // mostra o que tiver (cache); retry continua
       }
     }
     load();
-    ivRef.current = setInterval(load, 60000); // tenta de novo em segundo plano ate conseguir
+    ivRef.current = setInterval(load, 60000);
     return () => { alive = false; clearInterval(ivRef.current); };
   }, [cfg.rss_url]);
 
@@ -60,11 +61,13 @@ export default function RssView({ cfg, onEnded }: { cfg: SceneConfig; onEnded?: 
         </div>
       ) : (
         <div className="rv">
-          <div className="rv-img" style={item.image ? { backgroundImage: `url(${item.image})` } : { background: 'linear-gradient(135deg,#064E3B,#0F172A)' }} />
+          {item.image
+            ? <div className="rv-img" style={{ backgroundImage: `url(${item.image})` }} />
+            : null}
           <div className="rv-body">
             <div className="rv-src">{cfg.rss_label || item.source || 'Notícias'}</div>
             <div className="rv-headline" key={idx} style={{ animation: 'inFade .6s ease both' }}>{item.title}</div>
-            <div style={{ fontSize: '2vmin', color: '#6B7280' }}>{idx + 1} de {items.length}</div>
+            <div style={{ fontSize: '2vmin', color: 'rgba(255,255,255,.65)' }}>{idx + 1} de {items.length}</div>
           </div>
         </div>
       )}

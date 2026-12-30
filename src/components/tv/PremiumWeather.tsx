@@ -90,8 +90,8 @@ const MIcon = ({ d, extra }: { d: string; extra?: React.ReactNode }) => (
   </svg>
 );
 
-export default function PremiumWeather({ data, night, kind, orientation, cfg }: {
-  data: WeatherData; night: boolean; kind: SkyKind; orientation: 'landscape' | 'portrait'; cfg: SceneConfig;
+export default function PremiumWeather({ data, night, kind, orientation, cfg, showScenery = true }: {
+  data: WeatherData; night: boolean; kind: SkyKind; orientation: 'landscape' | 'portrait'; cfg: SceneConfig; showScenery?: boolean;
 }) {
   const hours = (data.hourly || []).slice(0, 7);
   const weekMin = Math.min(...data.daily.map((d) => d.min));
@@ -107,7 +107,7 @@ export default function PremiumWeather({ data, night, kind, orientation, cfg }: 
 
   return (
     <>
-      <Scenery kind={kind} night={night} />
+      {showScenery && <Scenery kind={kind} night={night} />}
       <div className="pw wv-data-in" key={data.updated_at}>
         <div className="pw-top">
           <div className="pw-city">

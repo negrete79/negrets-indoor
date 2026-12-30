@@ -52,13 +52,22 @@ export default function WeatherView({ cfg, orientation }: { cfg: SceneConfig; or
   const bgImg = (cfg.weather_bg_image || '').trim();
 
   // tema PADRAO: layout premium estilo widget Windows 11
+  const [imgFail, setImgFail] = useState(false);
+  useEffect(() => { setImgFail(false); }, [cfg.weather_bg_image]);
   if (theme === 'padrao') {
+    const showImg = !!bgImg && !imgFail;
     return (
       <div className="wv-root" style={{ background: '#0A1428' }}>
-        {bgImg
-          ? <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bgImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-          : null}
-        <PremiumWeather data={data} night={night} kind={kind} orientation={orientation} cfg={cfg} />
+        {showImg && (
+          <img
+            src={bgImg}
+            alt=""
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 0 }}
+            onError={() => setImgFail(true)}
+          />
+        )}
+        {showImg && <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.18)', zIndex: 1 }} />}
+        <PremiumWeather data={data} night={night} kind={kind} orientation={orientation} cfg={cfg} showScenery={!showImg} />
       </div>
     );
   }
