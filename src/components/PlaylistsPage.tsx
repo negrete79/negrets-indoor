@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { getUser, Pencil, Trash, CopyIc } from './ui';
-import { Scene, Playlist, Ticker, SceneType } from '../lib/types';
+import { getUser, Pencil, Trash, CopyIc, UploadField, Field } from './ui';
+import { Scene, Playlist, Ticker, SceneType, PlaylistSide } from '../lib/types';
 import SceneModal from './SceneModal';
 import TickerModal from './TickerModal';
 
@@ -9,6 +9,40 @@ const TYPE_LABEL: Record<string, string> = {
   youtube: 'YouTube', video: 'Vídeo MP4', image: 'Imagem', text: 'Texto',
   weather: 'Clima', rss: 'Notícias RSS', site: 'Site / Link', banner: 'Banner', zones: 'Zonas'
 };
+
+function SideEditor({ title, side, setSide }: { title: string; side: PlaylistSide; setSide: (s: PlaylistSide) => void }) {
+  const type = side.type || 'none';
+  return (
+    <div className="card" style={{ flex: '1 1 300px' }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div className="card-title" style={{ margin: 0 }}>{title}</div>
+        <button type="button" className={'toggle' + (side.enabled ? ' on' : '')} onClick={() => setSide({ ...side, enabled: !side.enabled, type: !side.enabled && type === 'none' ? 'clock' : type })} />
+      </div>
+      <Field label="Conteúdo">
+        <select className="select" value={type} disabled={!side.enabled}
+          onChange={(e) => setSide({ ...side, type: e.target.value as PlaylistSide['type'] })}>
+          <option value="none">Desligada</option>
+          <option value="clock">Relógio</option>
+          <option value="weather">Clima resumido</option>
+          <option value="logo">Logo</option>
+          <option value="text">Texto / aviso</option>
+        </select>
+      </Field>
+      {side.enabled && type === 'text' && (
+        <Field label="Texto da zona">
+          <input className="input" value={side.text || ''} onChange={(e) => setSide({ ...side, text: e.target.value })} placeholder="Ex.: Não perca nossas promoções" />
+        </Field>
+      )}
+      {side.enabled && type === 'logo' && (
+        <Field label="Logo da zona">
+          <UploadField accept="image/png,image/jpeg,image/webp,image/svg+xml" label="PNG, JPG, WEBP ou SVG" value={side.logo_url || ''}
+            onUploaded={(url) => setSide({ ...side, logo_url: url })} />
+        </Field>
+      )}
+      {side.enabled && type === 'weather' && <div className="hint">Mostra temperatura, mínima/máxima e cidade. Usa o local das cenas de clima da playlist.</div>}
+    </div>
+  );
+}
 
 export default function PlaylistsPage() {
   const [pls, setPls] = useState<Playlist[]>([]);
@@ -20,6 +54,22 @@ export default function PlaylistsPage() {
   const [tickerEdit, setTickerEdit] = useState<Partial<Ticker> | null>(null);
   const [newPlName, setNewPlName] = useState('');
   const [creatingPl, setCreatingPl] = useState(false);
+  const [sideL, setSideL] = useState<PlaylistSide>({ enabled: false, type: 'none' });
+  const [sideR, setSideR] = useState<PlaylistSide>({ enabled: false, type: 'none' });
+
+  // carrega as zonas laterais da playlist selecionada
+  useEffect(() => {
+    const p = pls.find((x) => x.id === sel);
+    setSideL(p?.side_left || { enabled: false, type: 'none' });
+    setSideR(p?.side_right || { enabled: false, type: 'none' });
+  }, [sel, pls]);
+
+  async function saveSides() {
+    if (!sel) return;
+    const { error } = await supabase.from('playlists').update({ side_left: sideL, side_right: sideR }).eq('id', sel);
+    if (error) alert('Não foi possível salvar: ' + error.message);
+    else alert('Zonas laterais salvas. A TV atualiza sozinha.');
+  }
 
   useEffect(() => {
     (async () => {
@@ -209,6 +259,16 @@ export default function PlaylistsPage() {
               ))}
 
               <button className="btn" style={{ marginTop: 8 }} onClick={() => setSceneEdit({ editing: null })}>Adicionar cena</button>
+
+              <div className="card" style={{ marginTop: 26 }}>
+                <div className="card-title">Zonas laterais (aparecem sobre todas as cenas)</div>
+                <div className="hint" style={{ marginBottom: 12 }}>Na horizontal: esquerda e direita com 20% cada, o conteúdo central ocupa 60%. Na vertical: viram faixa no topo e no rodapé. Desligada, o centro ocupa o espaço.</div>
+                <div className="row" style={{ alignItems: 'stretch' }}>
+                  <SideEditor title="Zona esquerda / topo" side={sideL} setSide={setSideL} />
+                  <SideEditor title="Zona direita / rodapé" side={sideR} setSide={setSideR} />
+                </div>
+                <button className="btn" style={{ marginTop: 12 }} onClick={saveSides}>Salvar zonas laterais</button>
+              </div>
 
               <div className="card" style={{ marginTop: 26 }}>
                 <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>

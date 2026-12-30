@@ -84,16 +84,22 @@ export function UploadField({ accept, label, value, onUploaded, validate, asJpeg
   );
 }
 
-export function ErrorBoundary({ children }: { children: ReactNode }) {
-  return <BoundaryCatch>{children}</BoundaryCatch>;
+export function ErrorBoundary({ children, onError }: { children: ReactNode; onError?: () => void }) {
+  return <BoundaryCatch onError={onError}>{children}</BoundaryCatch>;
 }
 
-class BoundaryCatch extends React.Component<{ children: ReactNode }, { err: boolean }> {
+class BoundaryCatch extends React.Component<{ children: ReactNode; onError?: () => void }, { err: boolean }> {
   state = { err: false };
   static getDerivedStateFromError() { return { err: true }; }
-  componentDidCatch(_e: Error, _i: ErrorInfo) { /* pula cena */ }
+  componentDidCatch(_e: Error, _i: ErrorInfo) {
+    console.error('[TV] slide com erro, pulando:', _e?.message || _e);
+    if (this.props.onError) { try { this.props.onError(); } catch { /* segue */ } }
+  }
   render() {
-    if (this.state.err) return <div className="zl-empty">Conteúdo indisponível</div>;
+    if (this.state.err) {
+      // quando o TVPlayer passa onError, o slide e pulado: nao mostra texto
+      return this.props.onError ? null : <div className="zl-empty">Conteúdo indisponível</div>;
+    }
     return this.props.children;
   }
 }
