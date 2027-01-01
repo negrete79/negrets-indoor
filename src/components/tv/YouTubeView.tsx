@@ -10,7 +10,7 @@ const YT_ERRORS: Record<number, string> = {
   153: 'Vídeo privado. Confira o link no painel.'
 };
 
-export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, paused }: {
+export default function YouTubeView({ cfg, onFail, onBlocked, paused }: {
   cfg: SceneConfig; onEnded: () => void; onFail?: (msg: string) => void;
   onBlocked?: (b: boolean) => void; loop?: boolean; paused?: boolean;
 }) {
@@ -19,8 +19,8 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, paused }:
   const [needPlay, setNeedPlay] = useState(false);
   const playedRef = useRef(false);
   const posRef = useRef(0);
-  const errorsRef = useRef(0);
   const pausedRef = useRef(paused);
+  const touchedRef = useRef(false);
   pausedRef.current = paused;
 
   const vid = cfg.video_id;
@@ -28,25 +28,28 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, paused }:
   const end = Math.max(0, cfg.end || 0);
   const wantMute = cfg.mute ?? true;
 
-  function restart() {
-    // Loop no MESMO player: sem recriar, sem tela de play
+  function play() {
     try {
-      playerRef.current?.seekTo(start, true);
+      if (!touchedRef.current || wantMute) playerRef.current?.mute();
+      else playerRef.current?.unMute();
       playerRef.current?.playVideo();
     } catch {}
   }
 
+  function restart() {
+    try { playerRef.current?.seekTo(start, true); } catch {}
+    play();
+  }
+
   function tryStart() {
-    try {
-      playerRef.current?.mute();
-      playerRef.current?.playVideo();
-    } catch {}
+    touchedRef.current = true;
+    play();
   }
 
   useEffect(() => {
     try {
       if (paused) playerRef.current?.pauseVideo?.();
-      else if (playedRef.current) playerRef.current?.playVideo?.();
+      else if (playedRef.current) play();
     } catch {}
   }, [paused]);
 
@@ -78,57 +81,51 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, paused }:
       playerRef.current = new YT.Player(host, {
         videoId: vid,
         playerVars: {
-          autoplay: 1,
-          mute: 1, // SEMPRE nasce mudo, senao a TV bloqueia
-          controls: 0, disablekb: 1, modestbranding: 1,
-          rel: 0, fs: 0, playsinline: 1,
-          ...(origin ? { origin } : {}),
-          start
+          autoplay: 1, mute: 1, controls: 0, disablekb: 1,
+          modestbranding: 1, rel: 0, fs: 0, playsinline: 1,
+          ...(origin ? { origin } : {}), start
         },
         events: {
           onReady: (e: any) => {
             if (!alive) return;
-            try {
-              e.target.mute();
-              // SEM seekTo aqui: ele cancela o autoplay na TV
-              if (!pausedRef.current) e.target.playVideo();
-            } catch {}
+            try { e.target.mute(); if (!pausedRef.current) e.target.playVideo(); } catch {}
 
             watch = setInterval(() => {
               try {
                 const p = playerRef.current;
-                if (!p?.getCurrentTime) return;
-                const t = p.getCurrentTime();
+                if (!p?.getPlayerState) return;
                 const st = p.getPlayerState();
+                const t = p.getCurrentTime() || 0;
                 const d = p.getDuration() || 0;
-                if (st === 1) { // PLAYING
+
+                if (st === 1) { // tocando
                   playedRef.current = true;
                   posRef.current = t;
-                  errorsRef.current = 0;
                   setBlocked(false);
-                  if (!wantMute) { try { p.unMute(); } catch {} }
                   if (end > start && t >= end) restart();
                   else if (d > 0 && t >= d - 0.5) restart();
+                } else if (!pausedRef.current && (st === 2 || st === 5 || st === -1)) {
+                  // pausou sozinho: manda tocar de novo, sem esperar toque
+                  if (!playedRef.current) setBlocked(true);
+                  play();
                 }
               } catch {}
-            }, 700);
+            }, 1000);
           },
           onStateChange: (e: any) => {
             if (e.data === 1) { playedRef.current = true; setBlocked(false); }
-            if (e.data === 0) restart(); // ENDED: volta do comeco, mesmo player
+            if (e.data === 0) restart();
+            if (e.data === 2 && !pausedRef.current) setTimeout(play, 500);
           },
           onError: (e: any) => {
             const code = Number(e?.data);
             if (code === 5) {
-              // Erro 5: retoma no MESMO player, nao destroi o iframe
-              errorsRef.current += 1;
               setTimeout(() => {
                 if (!alive) return;
                 try {
-                  playerRef.current?.mute();
                   if (posRef.current > start + 2) playerRef.current?.seekTo(posRef.current - 1, true);
-                  playerRef.current?.playVideo();
                 } catch {}
+                play();
               }, 1000);
               return;
             }
@@ -136,21 +133,11 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, paused }:
           }
         }
       });
-
-      // Bloqueado: mostra o play e continua tentando
-      const iv = setInterval(() => {
-        if (!alive || playedRef.current) { clearInterval(iv); return; }
-        setBlocked(true);
-        tryStart();
-      }, 4000);
-      watch = watch; // mantem referencia
-      (host as any)._iv = iv;
     }).catch(() => onFail?.('Não foi possível carregar o YouTube. Verifique a conexão da TV.'));
 
     return () => {
       alive = false;
       if (watch) clearInterval(watch);
-      if ((host as any)._iv) clearInterval((host as any)._iv);
       try { playerRef.current?.destroy?.(); } catch {}
       playerRef.current = null;
       try { host.remove(); } catch {}
@@ -161,14 +148,26 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, paused }:
     <div style={{ position: 'absolute', inset: 0, background: '#000' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
       {needPlay && (
-        <div className="yt-tap-layer" onClick={tryStart} onTouchStart={tryStart} onMouseDown={tryStart} />
+        <div onClick={tryStart} onTouchStart={tryStart} onMouseDown={tryStart}
+          style={{ position: 'absolute', inset: 0, zIndex: 5 }} />
       )}
       {needPlay && (
-        <button className="yt-play-btn" title="Tocar vídeo" onClick={tryStart}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+        <button title="Tocar vídeo" onClick={tryStart} style={{
+          position: 'absolute', left: '50%', top: '50%',
+          transform: 'translate(-50%, -50%)', zIndex: 6,
+          width: 84, height: 84, borderRadius: '50%', border: 'none',
+          background: 'rgba(0,0,0,0.65)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+        }}>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
         </button>
       )}
-      {needPlay && <div className="yt-play-msg">Toque na tela para tocar o vídeo.</div>}
+      {needPlay && (
+        <div style={{
+          position: 'absolute', left: 0, right: 0, bottom: 40, zIndex: 6,
+          textAlign: 'center', color: '#fff', fontSize: 20
+        }}>Toque na tela para tocar o vídeo.</div>
+      )}
     </div>
   );
 }
