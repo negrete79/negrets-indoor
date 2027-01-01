@@ -3,11 +3,14 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 const url = (import.meta as any).env?.VITE_SUPABASE_URL as string | undefined;
 const key = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-// Leitura REST direta, SEM cache: sempre nova do Supabase (?t=timestamp e no-store).
-// Usada pela TV para nao receber configuracao velha do navegador.
+// Leitura REST direta, SEM cache do navegador: sempre nova do Supabase.
+// Usada pela TV para nao receber configuracao velha.
+// NAO adicionar parametros extras (como ?t=timestamp): o Supabase trata
+// qualquer parametro desconhecido como filtro de coluna e recusa a leitura
+// com erro 400 ("Could not find the 't' column"), e a TV ficaria carregando
+// para sempre. O cache e desligado pelo proprio fetch (cache: 'no-store').
 export async function restGet(table: string, params: Record<string, string>): Promise<any[]> {
   const qs = new URLSearchParams(params);
-  qs.set('t', String(Date.now()));
   const r = await fetch(`${url}/rest/v1/${table}?${qs.toString()}`, {
     cache: 'no-store',
     headers: { apikey: key || '', Authorization: `Bearer ${key || ''}` }
