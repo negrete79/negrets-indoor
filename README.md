@@ -36,6 +36,7 @@ Crie antes o repositório vazio em github.com/new (sem README).
 ## 3. Onde colar as chaves do Supabase
 
 1. No Supabase (supabase.com), abra seu projeto > **SQL Editor** > cole TODO o conteúdo de `sql/supabase_migration.sql` e clique em **Run** (uma vez só). Isso cria tabelas, políticas e o bucket `media`.
+   > **Já tem o projeto rodando e acabou de atualizar os arquivos?** Rode esse SQL de novo (é seguro: ele só adiciona o que falta, não apaga nada). A versão 1.10 precisa dele para a TV poder girar a tela pelo próprio botão.
 2. Copie a URL e a chave anônima em **Project Settings > API**:
    - `Project URL` → é a `VITE_SUPABASE_URL`
    - `anon public` → é a `VITE_SUPABASE_ANON_KEY`
