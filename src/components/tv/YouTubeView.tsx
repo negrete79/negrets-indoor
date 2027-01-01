@@ -11,8 +11,11 @@ import { loadYT } from '../../lib/youtube';
 // - loop=true: o video repete sozinho (loop do YouTube + recomecar no onEnded);
 // - video indisponivel, privado ou sem incorporacao: avisa a TV, que pula a
 //   cena ou mostra o erro;
-// - inicio automatico bloqueado pelo navegador: botao proprio pequeno e
-//   redondo no centro, com um aviso curto;
+// - inicio automatico bloqueado pelo navegador da TV (alguns bloqueiam mesmo
+//   com mudo): tenta de novo sem parar, e libera o toque em QUALQUER lugar da
+//   tela (ou qualquer tecla do controle) para comecar. Se o toque de fora nao
+//   funcionar, entrega o proprio botao de play do YouTube para o toque valer
+//   dentro do player;
 // - erro 5 do player (falha do proprio YouTube em navegadores de TV/Android,
 //   que derruba o video depois de alguns segundos): a TV recria o player na
 //   hora e continua de onde parou, sem mostrar erro.
@@ -26,11 +29,14 @@ const YT_ERRORS: Record<number, string> = {
   153: 'Vídeo privado. Confira o link no painel.'
 };
 
-const BLOCKED_MSG = 'O navegador bloqueou o início automático. Toque no botão verde para tocar o vídeo.';
+const BLOCKED_MSG = 'O navegador bloqueou o início automático. Toque na tela para tocar o vídeo.';
+const MANUAL_MSG = 'Toque no botão de play do YouTube no meio da tela.';
 const RESUME_MSG = 'Retomando o vídeo...';
 const MAX_RECOVERIES = 600; // recuperacoes seguidas (um video longo pode precisar de varias)
 const MAX_COLD_TRIES = 5; // tentativas quando o video nem chega a comecar
 const STABLE_SEC = 12; // tocando por este tempo depois de recomecar = estabilizou
+const RETRY_PLAY_MS = 2500; // tenta tocar de novo enquanto estiver bloqueado
+const MANUAL_AFTER_MS = 1200; // toque que nao comecou o video -> modo manual
 
 export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, paused }: {
   cfg: SceneConfig; onEnded: () => void; onFail?: (msg: string) => void; onBlocked?: (b: boolean) => void;
@@ -39,6 +45,7 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<any>(null);
   const [needPlay, setNeedPlay] = useState(false);
+  const [manual, setManual] = useState(false); // modo manual: botao de play do proprio YouTube
   const [resuming, setResuming] = useState(false);
   // 'gen' muda para recriar o player (novo documento de iframe) sem trocar de cena
   const [gen, setGen] = useState(0);
@@ -48,6 +55,8 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
   const onEndedRef = useRef(onEnded);
   const onFailRef = useRef(onFail);
   const onBlockedRef = useRef(onBlocked);
+  // 'played' = o player atual ja comecou a tocar de fato
+  const playedRef = useRef(false);
   // ultima posicao lida do video e onde recomecar apos um erro do player
   const posRef = useRef(0);
   const resumeRef = useRef<number | null>(null);
@@ -60,6 +69,18 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
 
   const vid = cfg.video_id;
 
+  // Tenta tocar agora. Se o toque do usuario nao iniciar o video em poucos
+  // instantes (alguns navegadores de TV so aceitam o toque DENTRO do player),
+  // passa para o modo manual: o proprio YouTube mostra o botao de play.
+  function tryStart(fromUser: boolean) {
+    try {
+      if (!(cfg.mute ?? true)) playerRef.current?.unMute?.();
+      playerRef.current?.playVideo?.();
+    } catch { /* segue */ }
+    if (!fromUser) return;
+    setTimeout(() => { if (!playedRef.current) setManual(true); }, MANUAL_AFTER_MS);
+  }
+
   // pausar/retomar pelo controle da TV
   useEffect(() => {
     try {
@@ -70,9 +91,17 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
     } catch { /* segue */ }
   }, [paused]);
 
-  // O player so e recriado quando muda o video, o trecho configurado ou quando
-  // ele prorio falha (gen). 'loop' fica fora das dependencias: se a playlist
-  // mudar enquanto o video toca, ele continua (o loop e lido por loopRef).
+  // Bloqueado: qualquer tecla do controle comeca o video
+  useEffect(() => {
+    if (!needPlay || manual) return;
+    const go = () => tryStart(true);
+    window.addEventListener('keydown', go);
+    return () => window.removeEventListener('keydown', go);
+  }, [needPlay, manual]);
+
+  // O player so e recriado quando muda o video, o trecho configurado, o modo
+  // manual ou quando ele proprio falha (gen). 'loop' fica fora das dependencias:
+  // se a playlist mudar enquanto o video toca, ele continua (o loop e lido por loopRef).
   useEffect(() => {
     if (!vid) {
       onFailRef.current?.('Cena sem vídeo: configure o link do YouTube no painel.');
@@ -86,6 +115,7 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
     let playedThisRun = false;
     let stableAt = 0; // quando este player comecou a tocar (para saber se estabilizou)
     endedRef.current = false;
+    playedRef.current = false;
     setNeedPlay(false);
 
     const baseStart = Math.max(0, cfg.start || 0);
@@ -136,7 +166,8 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
         playerVars: {
           autoplay: 1,
           mute: (cfg.mute ?? true) ? 1 : 0,
-          controls: 0,
+          // modo manual: controles do YouTube ligados, para o toque valer dentro do player
+          controls: manual ? 1 : 0,
           disablekb: 1,
           modestbranding: 1,
           rel: 0,
@@ -167,6 +198,7 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
                 lastD = d;
                 if (st === ST.PLAYING) {
                   playedThisRun = true;
+                  playedRef.current = true;
                   posRef.current = t;
                   if (!stableAt) stableAt = Date.now();
                   if (Date.now() - stableAt > STABLE_SEC * 1000) recoveriesRef.current = 0; // estabilizou
@@ -185,6 +217,7 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
             const YST = (window as any).YT?.PlayerState || {};
             if (e.data === YST.PLAYING) {
               playedThisRun = true;
+              playedRef.current = true;
               setBlocked(false);
               setResuming(false);
             }
@@ -203,40 +236,53 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
           }
         }
       });
-      // inicio automatico bloqueado: 5s sem tocar mostra o botao proprio.
-      // Nenhum destes temporizadores encerra um video que esteja tocando.
-      timers.push(setTimeout(() => { if (alive && !playedThisRun) setBlocked(true); }, 5000));
+      // inicio automatico bloqueado: 5s sem tocar mostra o aviso e passa a
+      // tentar tocar de novo a cada 2,5s (alguns navegadores liberam depois
+      // de qualquer interacao na pagina). Nada disto encerra um video tocando.
+      timers.push(setTimeout(() => {
+        if (!alive || playedThisRun) return;
+        setBlocked(true);
+        const iv = setInterval(() => {
+          if (!alive || playedThisRun) { clearInterval(iv); return; }
+          try { playerRef.current?.playVideo?.(); } catch { /* segue */ }
+        }, RETRY_PLAY_MS);
+        timers.push(iv);
+      }, 5000));
     }).catch((err: any) => fail('Não foi possível carregar o YouTube. Verifique a conexão da TV.' + (err?.message ? ' (' + err.message + ')' : '')));
 
     return () => {
       alive = false;
-      timers.forEach(clearTimeout);
+      timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
       if (watch) clearInterval(watch);
       try { playerRef.current?.destroy?.(); } catch { /* segue */ }
       playerRef.current = null;
       try { host.remove(); } catch { /* segue */ }
     };
-  }, [vid, cfg.start, cfg.end, cfg.mute, gen]);
+  }, [vid, cfg.start, cfg.end, cfg.mute, manual, gen]);
 
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-      {needPlay && (
+      {!manual && needPlay && (
+        // camada invisível sobre o video: o toque em QUALQUER lugar da tela comeca
+        <div
+          className="yt-tap-layer"
+          onClick={(ev) => { ev.stopPropagation(); tryStart(true); }}
+          onTouchStart={(ev) => { ev.stopPropagation(); tryStart(true); }}
+          onMouseDown={(ev) => { ev.stopPropagation(); tryStart(true); }}
+        />
+      )}
+      {!manual && needPlay && (
         <button
           className="yt-play-btn"
           title="Tocar vídeo"
-          onClick={(ev) => {
-            ev.stopPropagation();
-            try {
-              if (!(cfg.mute ?? true)) playerRef.current?.unMute?.();
-              playerRef.current?.playVideo?.();
-            } catch { /* segue */ }
-          }}
+          onClick={(ev) => { ev.stopPropagation(); tryStart(true); }}
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
         </button>
       )}
-      {needPlay && <div className="yt-play-msg">{BLOCKED_MSG}</div>}
+      {!manual && needPlay && <div className="yt-play-msg">{BLOCKED_MSG}</div>}
+      {manual && needPlay && <div className="yt-play-msg">{MANUAL_MSG}</div>}
       {resuming && !needPlay && <div className="yt-play-msg">{RESUME_MSG}</div>}
     </div>
   );
