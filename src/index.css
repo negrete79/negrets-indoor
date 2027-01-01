@@ -486,3 +486,6 @@ a { color: var(--green-d); }
 .yt-play-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 72px; height: 72px; border-radius: 50%; background: rgba(34,197,94,.92); border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
 .yt-play-btn:hover { background: #16A34A; }
 .yt-play-msg { position: absolute; left: 50%; top: calc(50% + 52px); transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 15px; padding: 9px 16px; border-radius: 99px; white-space: nowrap; z-index: 5; }
+/* camada invisivel: enquanto o inicio automatico estiver bloqueado, o toque em
+   qualquer lugar da tela (ou tecla do controle) comeca o video */
+.yt-tap-layer { position: absolute; inset: 0; z-index: 4; background: transparent; cursor: pointer; }
