@@ -188,7 +188,8 @@ alter table public.tickers add column if not exists effect text not null default
 alter table public.playlists add column if not exists side_left jsonb;
 alter table public.playlists add column if not exists side_right jsonb;
 
--- Rotacao fisica da tela da TV: 0, 90, 180, 270 (pode ser comandada pela TV deslogada)
+-- Rotacao fisica da tela da TV: 0 (Deitado) ou 90 (Totem), gravada sempre junto
+-- com a orientacao. A TV deslogada pode girar pelo proprio botao.
 alter table public.tvs add column if not exists rotation integer not null default 0;
 revoke update on public.tvs from anon;
-grant update (last_seen, rotation) on public.tvs to anon;
+grant update (last_seen, rotation, orientation) on public.tvs to anon;
