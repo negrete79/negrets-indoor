@@ -65,8 +65,21 @@ export default function TvsPage() {
     await supabase.from('tvs').update({ playlist_id }).eq('id', tv.id);
   }
 
-  async function setOrientation(tv: Tv, orientation: Orientation) {
-    await supabase.from('tvs').update({ orientation }).eq('id', tv.id);
+  const [rotateMsg, setRotateMsg] = useState<Record<string, string>>({});
+
+  // Orientacao e rotacao sao gravadas JUNTAS, numa unica gravacao no banco:
+  // Deitado = horizontal + 0 graus; Totem = vertical + 90 graus. Nunca 180.
+  async function setLayout(tv: Tv, mode: Orientation) {
+    const patch: Partial<Tv> = mode === 'portrait'
+      ? { orientation: 'portrait', rotation: 90 }
+      : { orientation: 'landscape', rotation: 0 };
+    const { error } = await supabase.from('tvs').update(patch).eq('id', tv.id);
+    const msg = error
+      ? 'ERRO: ' + error.message
+      : mode === 'portrait' ? 'Salvo: Totem (vertical). A TV gira em até 5 segundos.' : 'Salvo: Deitado (horizontal). A TV gira em até 5 segundos.';
+    setRotateMsg((m) => ({ ...m, [tv.id]: msg }));
+    setTimeout(() => setRotateMsg((m) => ({ ...m, [tv.id]: '' })), 6000);
+    load();
   }
 
   async function remove(tv: Tv) {
@@ -117,24 +130,20 @@ export default function TvsPage() {
               <div className="row">
                 <button
                   className="btn ghost small"
-                  title="Girar a tela da TV: 0 -> 90 -> 180 -> 270 graus. A TV obedece em segundos, sem recarregar."
-                  onClick={() => {
-                    const cur = typeof (tv as any).rotation === 'number' ? (tv as any).rotation : 0;
-                    const next = (cur + 90) % 360;
-                    supabase.from('tvs').update({ rotation: next }).eq('id', tv.id).then(() => {
-                      alert(`TV "${tv.name}" girada para ${next}°. Ela obedece em segundos.`);
-                      load();
-                    });
-                  }}
+                  title="Alterna entre Deitado (horizontal) e Totem (vertical). A TV obedece em até 5 segundos, sem recarregar."
+                  onClick={() => setLayout(tv, tv.orientation === 'portrait' ? 'landscape' : 'portrait')}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
-                  Girar ({(typeof (tv as any).rotation === 'number' ? (tv as any).rotation : 0)}°)
+                  {tv.orientation === 'portrait' ? 'Girar para Deitado' : 'Girar para Totem'}
                 </button>
                 <div className="seg">
-                  <button className={tv.orientation === 'landscape' ? 'on' : ''} onClick={() => setOrientation(tv, 'landscape')}>Deitado 16:9</button>
-                  <button className={tv.orientation === 'portrait' ? 'on' : ''} onClick={() => setOrientation(tv, 'portrait')}>Totem 9:16</button>
+                  <button className={tv.orientation !== 'portrait' ? 'on' : ''} onClick={() => setLayout(tv, 'landscape')}>Deitado 16:9</button>
+                  <button className={tv.orientation === 'portrait' ? 'on' : ''} onClick={() => setLayout(tv, 'portrait')}>Totem 9:16</button>
                 </div>
               </div>
+              {rotateMsg[tv.id] && (
+                <div className={rotateMsg[tv.id].startsWith('ERRO') ? 'err-msg' : 'ok-msg'}>{rotateMsg[tv.id]}</div>
+              )}
               <div className="row" style={{ marginTop: 'auto' }}>
                 <a className="btn small" href={tvLink(tv.code)} target="_blank" rel="noreferrer">Abrir TV</a>
                 <button className="btn ghost small" onClick={() => copyLink(tv)}>{copied === tv.id ? 'Copiado!' : 'Copiar link'}</button>
