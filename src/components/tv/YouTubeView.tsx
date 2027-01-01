@@ -12,11 +12,14 @@ import { loadYT } from '../../lib/youtube';
 // - video indisponivel, privado ou sem incorporacao: avisa a TV, que pula a
 //   cena ou mostra o erro;
 // - inicio automatico bloqueado pelo navegador: botao proprio pequeno e
-//   redondo no centro, com um aviso curto.
+//   redondo no centro, com um aviso curto;
+// - erro 5 do player (falha do proprio YouTube em navegadores de TV/Android,
+//   que derruba o video depois de alguns segundos): a TV recria o player na
+//   hora e continua de onde parou, sem mostrar erro.
 
 const YT_ERRORS: Record<number, string> = {
   2: 'ID do vídeo inválido. Confira o link no painel.',
-  5: 'O vídeo não pode ser exibido no player. Confira o link no painel.',
+  5: 'O player do YouTube falhou neste navegador. A TV vai tentar de novo.',
   100: 'Vídeo não encontrado ou removido do YouTube. Confira o link no painel.',
   101: 'Este vídeo não permite ser incorporado (o dono bloqueou). Escolha outro vídeo.',
   150: 'Este vídeo não permite ser incorporado (o dono bloqueou). Escolha outro vídeo.',
@@ -24,6 +27,10 @@ const YT_ERRORS: Record<number, string> = {
 };
 
 const BLOCKED_MSG = 'O navegador bloqueou o início automático. Toque no botão verde para tocar o vídeo.';
+const RESUME_MSG = 'Retomando o vídeo...';
+const MAX_RECOVERIES = 600; // recuperacoes seguidas (um video longo pode precisar de varias)
+const MAX_COLD_TRIES = 5; // tentativas quando o video nem chega a comecar
+const STABLE_SEC = 12; // tocando por este tempo depois de recomecar = estabilizou
 
 export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, paused }: {
   cfg: SceneConfig; onEnded: () => void; onFail?: (msg: string) => void; onBlocked?: (b: boolean) => void;
@@ -32,13 +39,19 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<any>(null);
   const [needPlay, setNeedPlay] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  // 'gen' muda para recriar o player (novo documento de iframe) sem trocar de cena
+  const [gen, setGen] = useState(0);
   const endedRef = useRef(false);
-  const everPlayedRef = useRef(false);
   const loopRef = useRef(!!loop);
   const pausedRef = useRef(paused);
   const onEndedRef = useRef(onEnded);
   const onFailRef = useRef(onFail);
   const onBlockedRef = useRef(onBlocked);
+  // ultima posicao lida do video e onde recomecar apos um erro do player
+  const posRef = useRef(0);
+  const resumeRef = useRef<number | null>(null);
+  const recoveriesRef = useRef(0);
   loopRef.current = !!loop;
   pausedRef.current = paused;
   onEndedRef.current = onEnded;
@@ -57,9 +70,9 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
     } catch { /* segue */ }
   }, [paused]);
 
-  // O player so e recriado quando muda o video ou o trecho configurado. 'loop'
-  // fica fora das dependencias: se a playlist mudar enquanto o video toca, ele
-  // continua (o loop e lido por loopRef, sem recriar o player).
+  // O player so e recriado quando muda o video, o trecho configurado ou quando
+  // ele prorio falha (gen). 'loop' fica fora das dependencias: se a playlist
+  // mudar enquanto o video toca, ele continua (o loop e lido por loopRef).
   useEffect(() => {
     if (!vid) {
       onFailRef.current?.('Cena sem vídeo: configure o link do YouTube no painel.');
@@ -70,9 +83,17 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
     const timers: any[] = [];
     let lastD = -1; // duracao lida na rodada anterior (ao vivo ela cresce)
     let stableD = 0; // duracao estavel = video comum
+    let playedThisRun = false;
+    let stableAt = 0; // quando este player comecou a tocar (para saber se estabilizou)
     endedRef.current = false;
-    everPlayedRef.current = false;
     setNeedPlay(false);
+
+    const baseStart = Math.max(0, cfg.start || 0);
+    // recomeca de onde o player falhou (um pouco antes), ou do inicio configurado
+    const start = resumeRef.current !== null ? Math.max(baseStart, resumeRef.current) : baseStart;
+    resumeRef.current = null;
+    const end = Math.max(0, cfg.end || 0);
+    posRef.current = start;
 
     // div novo a cada montagem: a API do YouTube substitui o elemento por um iframe
     const host = document.createElement('div');
@@ -88,14 +109,28 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
     const fail = (msg: string) => {
       if (!alive || endedRef.current) return;
       endedRef.current = true;
+      setResuming(false);
       onFailRef.current?.(msg);
+    };
+    // Erro 5 = falha do player do YouTube (nao do video). Recria o player e
+    // continua de onde parou; so desiste depois de muitas tentativas seguidas.
+    const recover = (code: number): boolean => {
+      if (code !== 5) return false;
+      const cold = !playedThisRun; // nem comecou a tocar nesta tentativa
+      if (recoveriesRef.current >= MAX_RECOVERIES) return false;
+      if (cold && recoveriesRef.current >= MAX_COLD_TRIES) return false;
+      const playedFor = posRef.current - start;
+      resumeRef.current = playedThisRun && playedFor > 2 ? posRef.current - 1 : baseStart;
+      recoveriesRef.current += 1;
+      setResuming(true);
+      setGen((g) => g + 1);
+      return true;
     };
 
     loadYT().then((YT) => {
       if (!alive) return;
       const ST = (window as any).YT?.PlayerState || {};
-      const start = Math.max(0, cfg.start || 0);
-      const end = Math.max(0, cfg.end || 0);
+      const origin = /^https?:/i.test(window.location.protocol) ? window.location.origin : undefined;
       playerRef.current = new YT.Player(host, {
         videoId: vid,
         playerVars: {
@@ -107,6 +142,7 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
           rel: 0,
           fs: 0,
           playsinline: 1,
+          ...(origin ? { origin } : {}),
           start,
           loop: loopRef.current ? 1 : 0,
           playlist: loopRef.current ? vid : undefined
@@ -130,13 +166,17 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
                 if (d > 0 && d === lastD) stableD = d;
                 lastD = d;
                 if (st === ST.PLAYING) {
-                  everPlayedRef.current = true;
+                  playedThisRun = true;
+                  posRef.current = t;
+                  if (!stableAt) stableAt = Date.now();
+                  if (Date.now() - stableAt > STABLE_SEC * 1000) recoveriesRef.current = 0; // estabilizou
                   setBlocked(false);
+                  setResuming(false);
                   if (stableD > 0 && t >= stableD - 0.6) {
-                    if (loopRef.current) { try { p.seekTo(start || 0, true); } catch { /* segue */ } }
+                    if (loopRef.current) { try { p.seekTo(baseStart, true); } catch { /* segue */ } }
                     else finish();
                   }
-                  if (end > start && t >= end) finish();
+                  if (end > baseStart && t >= end) finish();
                 }
               } catch { /* segue */ }
             }, 700);
@@ -144,22 +184,28 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
           onStateChange: (e: any) => {
             const YST = (window as any).YT?.PlayerState || {};
             if (e.data === YST.PLAYING) {
-              everPlayedRef.current = true;
+              playedThisRun = true;
               setBlocked(false);
+              setResuming(false);
             }
             if (e.data === YST.ENDED) {
               if (loopRef.current) {
-                try { e.target.seekTo(start || 0, true); e.target.playVideo(); } catch { /* segue */ }
+                try { e.target.seekTo(baseStart || 0, true); e.target.playVideo(); } catch { /* segue */ }
               } else finish();
             }
           },
-          // video privado / removido / sem incorporacao: avisa a TV
-          onError: (e: any) => fail(YT_ERRORS[e?.data] || 'O YouTube não pôde exibir este vídeo. Confira o link no painel.')
+          // video privado / removido / sem incorporacao: avisa a TV.
+          // Erro 5 (falha do player): tenta continuar antes de desistir.
+          onError: (e: any) => {
+            const code = Number(e?.data);
+            if (recover(code)) return;
+            fail(YT_ERRORS[code] || 'O YouTube não pôde exibir este vídeo. Confira o link no painel.');
+          }
         }
       });
       // inicio automatico bloqueado: 5s sem tocar mostra o botao proprio.
       // Nenhum destes temporizadores encerra um video que esteja tocando.
-      timers.push(setTimeout(() => { if (alive && !everPlayedRef.current) setBlocked(true); }, 5000));
+      timers.push(setTimeout(() => { if (alive && !playedThisRun) setBlocked(true); }, 5000));
     }).catch((err: any) => fail('Não foi possível carregar o YouTube. Verifique a conexão da TV.' + (err?.message ? ' (' + err.message + ')' : '')));
 
     return () => {
@@ -170,7 +216,7 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
       playerRef.current = null;
       try { host.remove(); } catch { /* segue */ }
     };
-  }, [vid, cfg.start, cfg.end, cfg.mute]);
+  }, [vid, cfg.start, cfg.end, cfg.mute, gen]);
 
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -191,6 +237,7 @@ export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, pau
         </button>
       )}
       {needPlay && <div className="yt-play-msg">{BLOCKED_MSG}</div>}
+      {resuming && !needPlay && <div className="yt-play-msg">{RESUME_MSG}</div>}
     </div>
   );
 }
