@@ -2,60 +2,98 @@ import { useEffect, useRef, useState } from 'react';
 import { SceneConfig } from '../../lib/types';
 import { loadYT } from '../../lib/youtube';
 
-// Regras de avanco (nenhum timer fixo encerra um video tocando):
-// - ENDED (terminou de verdade) avanca, exceto quando loop=true (repete);
-// - fim configurado (cfg.end) avanca ao alcancar;
-// - rede de seguranca: t >= getDuration() - 0.6 (duracao REAL do player);
-//   getDuration() == 0 -> espera carregar, sem tempo padrao;
-// - video indisponivel/privado (onError) pula para o proximo slide;
-// - autoplay bloqueado: botao proprio pequeno e redondo no centro apos 5s;
-//   se em +10s ninguem clicou e nada tocou, pula o slide (antes de tocar).
-export default function YouTubeView({ cfg, onEnded, loop, paused }: {
-  cfg: SceneConfig; onEnded: () => void; loop?: boolean; paused?: boolean;
+// Regras do YouTube na TV:
+// - toca sozinho e com mudo (autoplay=1 + mute=1), sem os controles do YouTube;
+// - quem avanca e o FIM REAL do video (onEnded / duracao lida do player): nenhum
+//   timer fixo encerra um video tocando, e duration_sec 0 nunca vira timer;
+// - getDuration() == 0 (ainda carregando) ou duracao crescendo (transmissao ao
+//   vivo): espera, sem tempo padrao;
+// - loop=true: o video repete sozinho (loop do YouTube + recomecar no onEnded);
+// - video indisponivel, privado ou sem incorporacao: avisa a TV, que pula a
+//   cena ou mostra o erro;
+// - inicio automatico bloqueado pelo navegador: botao proprio pequeno e
+//   redondo no centro, com um aviso curto.
+
+const YT_ERRORS: Record<number, string> = {
+  2: 'ID do vídeo inválido. Confira o link no painel.',
+  5: 'O vídeo não pode ser exibido no player. Confira o link no painel.',
+  100: 'Vídeo não encontrado ou removido do YouTube. Confira o link no painel.',
+  101: 'Este vídeo não permite ser incorporado (o dono bloqueou). Escolha outro vídeo.',
+  150: 'Este vídeo não permite ser incorporado (o dono bloqueou). Escolha outro vídeo.',
+  153: 'Vídeo privado. Confira o link no painel.'
+};
+
+const BLOCKED_MSG = 'O navegador bloqueou o início automático. Toque no botão verde para tocar o vídeo.';
+
+export default function YouTubeView({ cfg, onEnded, onFail, onBlocked, loop, paused }: {
+  cfg: SceneConfig; onEnded: () => void; onFail?: (msg: string) => void; onBlocked?: (b: boolean) => void;
+  loop?: boolean; paused?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<any>(null);
   const [needPlay, setNeedPlay] = useState(false);
   const endedRef = useRef(false);
   const everPlayedRef = useRef(false);
-  const realDurRef = useRef(0);
   const loopRef = useRef(!!loop);
+  const pausedRef = useRef(paused);
+  const onEndedRef = useRef(onEnded);
+  const onFailRef = useRef(onFail);
+  const onBlockedRef = useRef(onBlocked);
   loopRef.current = !!loop;
+  pausedRef.current = paused;
+  onEndedRef.current = onEnded;
+  onFailRef.current = onFail;
+  onBlockedRef.current = onBlocked;
 
   const vid = cfg.video_id;
-  const playingRef = useRef(false);
 
   // pausar/retomar pelo controle da TV
   useEffect(() => {
     try {
-      if (!playerRef.current) return;
-      if (paused) playerRef.current.pauseVideo?.();
-      else playerRef.current.playVideo?.();
+      const p = playerRef.current;
+      if (!p) return;
+      if (paused) p.pauseVideo?.();
+      else p.playVideo?.();
     } catch { /* segue */ }
   }, [paused]);
 
+  // O player so e recriado quando muda o video ou o trecho configurado. 'loop'
+  // fica fora das dependencias: se a playlist mudar enquanto o video toca, ele
+  // continua (o loop e lido por loopRef, sem recriar o player).
   useEffect(() => {
-    if (!vid) return;
+    if (!vid) {
+      onFailRef.current?.('Cena sem vídeo: configure o link do YouTube no painel.');
+      return;
+    }
     let alive = true;
     let watch: any = null;
+    const timers: any[] = [];
+    let lastD = -1; // duracao lida na rodada anterior (ao vivo ela cresce)
+    let stableD = 0; // duracao estavel = video comum
     endedRef.current = false;
     everPlayedRef.current = false;
-    realDurRef.current = 0;
-    playingRef.current = false;
     setNeedPlay(false);
+
     // div novo a cada montagem: a API do YouTube substitui o elemento por um iframe
     const host = document.createElement('div');
     host.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
     hostRef.current?.appendChild(host);
 
+    const setBlocked = (b: boolean) => { setNeedPlay(b); onBlockedRef.current?.(b); };
     const finish = () => {
       if (!alive || endedRef.current) return;
       endedRef.current = true;
-      onEnded();
+      onEndedRef.current();
+    };
+    const fail = (msg: string) => {
+      if (!alive || endedRef.current) return;
+      endedRef.current = true;
+      onFailRef.current?.(msg);
     };
 
     loadYT().then((YT) => {
       if (!alive) return;
+      const ST = (window as any).YT?.PlayerState || {};
       const start = Math.max(0, cfg.start || 0);
       const end = Math.max(0, cfg.end || 0);
       playerRef.current = new YT.Player(host, {
@@ -75,78 +113,64 @@ export default function YouTubeView({ cfg, onEnded, loop, paused }: {
         },
         events: {
           onReady: (e: any) => {
+            if (!alive) return; // player ja substituido
             try {
               if (cfg.mute ?? true) e.target.mute();
               e.target.seekTo(start, true);
-              e.target.playVideo();
+              if (!pausedRef.current) e.target.playVideo();
             } catch { /* segue */ }
-            let lastT = -1;
+            // rede de seguranca com a duracao REAL do player (sem timer fixo)
             watch = setInterval(() => {
               try {
                 const p = playerRef.current;
                 if (!p?.getCurrentTime) return;
                 const t = p.getCurrentTime();
                 const st = p.getPlayerState();
-                if (st === 1) {
+                const d = p.getDuration() || 0;
+                if (d > 0 && d === lastD) stableD = d;
+                lastD = d;
+                if (st === ST.PLAYING) {
                   everPlayedRef.current = true;
-                  setNeedPlay(false);
-                  const d = p.getDuration();
-                  if (d > 0 && !realDurRef.current) realDurRef.current = d;
-                  // rede de seguranca com duracao REAL: fim do video, sem timer fixo
-                  if (d > 0 && t >= d - 0.6) {
+                  setBlocked(false);
+                  if (stableD > 0 && t >= stableD - 0.6) {
                     if (loopRef.current) { try { p.seekTo(start || 0, true); } catch { /* segue */ } }
                     else finish();
                   }
                   if (end > start && t >= end) finish();
-                  if (Math.abs(t - lastT) > 0.05) lastT = t;
                 }
               } catch { /* segue */ }
             }, 700);
           },
           onStateChange: (e: any) => {
-            const YTST = (window as any).YT?.PlayerState || {};
-            if (e.data === YTST.PLAYING) {
+            const YST = (window as any).YT?.PlayerState || {};
+            if (e.data === YST.PLAYING) {
               everPlayedRef.current = true;
-              setNeedPlay(false);
-              try {
-                const d = e.target.getDuration();
-                if (d > 0 && !realDurRef.current) realDurRef.current = d;
-              } catch { /* segue */ }
+              setBlocked(false);
             }
-            if (e.data === YTST.ENDED) {
+            if (e.data === YST.ENDED) {
               if (loopRef.current) {
                 try { e.target.seekTo(start || 0, true); e.target.playVideo(); } catch { /* segue */ }
               } else finish();
             }
           },
-          onError: () => finish() // video privado/indisponivel/removido: pula
+          // video privado / removido / sem incorporacao: avisa a TV
+          onError: (e: any) => fail(YT_ERRORS[e?.data] || 'O YouTube não pôde exibir este vídeo. Confira o link no painel.')
         }
       });
-    }).catch(() => finish());
-
-    // autoplay bloqueado? 5s sem tocar mostra botao proprio; 15s pula o slide.
-    // Nada disto corta um video que ja esta tocando.
-    const playTimer = setTimeout(() => {
-      if (!everPlayedRef.current && alive) {
-        setNeedPlay(true);
-        const skipTimer = setTimeout(() => {
-          if (!everPlayedRef.current && alive) finish();
-        }, 10000);
-        (window as any).__ytSkip = skipTimer;
-      }
-    }, 5000);
-    (window as any).__ytPlayTimer = playTimer;
+      // inicio automatico bloqueado: 5s sem tocar mostra o botao proprio.
+      // Nenhum destes temporizadores encerra um video que esteja tocando.
+      timers.push(setTimeout(() => { if (alive && !everPlayedRef.current) setBlocked(true); }, 5000));
+    }).catch((err: any) => fail('Não foi possível carregar o YouTube. Verifique a conexão da TV.' + (err?.message ? ' (' + err.message + ')' : '')));
 
     return () => {
       alive = false;
-      clearTimeout(playTimer);
-      try { clearTimeout((window as any).__ytSkip); } catch { /* segue */ }
+      timers.forEach(clearTimeout);
       if (watch) clearInterval(watch);
       try { playerRef.current?.destroy?.(); } catch { /* segue */ }
       playerRef.current = null;
       try { host.remove(); } catch { /* segue */ }
     };
-  }, [vid, cfg.start, cfg.end, cfg.mute, cfg.play_full, loop]);
+  }, [vid, cfg.start, cfg.end, cfg.mute]);
 
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -154,16 +178,19 @@ export default function YouTubeView({ cfg, onEnded, loop, paused }: {
       {needPlay && (
         <button
           className="yt-play-btn"
-          title="Tocar"
+          title="Tocar vídeo"
           onClick={(ev) => {
             ev.stopPropagation();
-            try { playerRef.current?.unMute?.(); playerRef.current?.playVideo?.(); } catch { /* segue */ }
-            setNeedPlay(false);
+            try {
+              if (!(cfg.mute ?? true)) playerRef.current?.unMute?.();
+              playerRef.current?.playVideo?.();
+            } catch { /* segue */ }
           }}
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
         </button>
       )}
+      {needPlay && <div className="yt-play-msg">{BLOCKED_MSG}</div>}
     </div>
   );
 }

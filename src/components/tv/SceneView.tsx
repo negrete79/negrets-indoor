@@ -9,11 +9,13 @@ import BannerView from './BannerView';
 import ZoneLayout from './ZoneLayout';
 import { ClockView } from './ClockView';
 
-export default function SceneView({ scene, orientation, scenes, onEnded, tickers, loop, paused }: {
+export default function SceneView({ scene, orientation, scenes, onEnded, onFail, onBlocked, tickers, loop, paused }: {
   scene: Scene;
   orientation: Orientation;
   scenes: Scene[];
   onEnded: () => void;
+  onFail?: (msg: string) => void;
+  onBlocked?: (b: boolean) => void;
   tickers: Ticker[];
   loop?: boolean;
   paused?: boolean;
@@ -21,7 +23,7 @@ export default function SceneView({ scene, orientation, scenes, onEnded, tickers
   const cfg = scene.config || {};
 
   switch (scene.type) {
-    case 'youtube': return <YouTubeView cfg={cfg} onEnded={onEnded} loop={loop} paused={paused} />;
+    case 'youtube': return <YouTubeView cfg={cfg} onEnded={onEnded} onFail={onFail} onBlocked={onBlocked} loop={loop} paused={paused} />;
     case 'video': return <VideoView cfg={cfg} onEnded={onEnded} loop={loop} paused={paused} />;
     case 'image': return <ImageView cfg={cfg} />;
     case 'text': return <TextView cfg={cfg} />;
