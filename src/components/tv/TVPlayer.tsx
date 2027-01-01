@@ -81,6 +81,8 @@ export default function TVPlayer({ code }: { code: string }) {
   // 'attempt' remonta a cena ao repetir ou retentar; 'notice' e um aviso curto na tela
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
+  // erro de leitura do Supabase (mostrado na tela em vez de ficar carregando)
+  const [loadErr, setLoadErr] = useState('');
 
   const advancingRef = useRef(false);
   const tvRef = useRef<Tv | null>(null);
@@ -137,7 +139,7 @@ export default function TVPlayer({ code }: { code: string }) {
         if (!tvRef.current) setNotFound(true);
         return;
       }
-      setNotFound(false); setUsingCache(false); setReady(true);
+      setNotFound(false); setUsingCache(false); setReady(true); setLoadErr('');
       const { last_seen, ...rest } = t as any;
       void last_seen;
       const pidNew = (t as any).playlist_id || null;
@@ -176,12 +178,16 @@ export default function TVPlayer({ code }: { code: string }) {
         partners: fromSig(sigs.current.partners, [])
       });
     } catch (e: any) {
-      console.error('[TV] Supabase falhou, usando cache local:', e?.message || e);
+      const msg: string = (e && e.message) || String(e);
+      console.error('[TV] Supabase falhou, usando cache local:', msg);
       const c = readCache(code);
       if (c && c.tv) {
         setTv(c.tv); setPlaylist(c.playlist); setScenes(c.scenes || []); setTickers(c.tickers || []); setPartners(c.partners || []);
         sigs.current = { tv: sig(c.tv), playlist: sig(c.playlist || null), scenes: sig(c.scenes || []), tickers: sig(c.tickers || []), partners: sig(c.partners || []) };
         setUsingCache(true); setReady(true); setNotFound(false);
+      } else {
+        // sem cache e sem resposta: mostra o motivo na tela (nunca fica so girando)
+        setLoadErr(msg);
       }
       failUntilRef.current = Date.now() + RETRY_MS; // tenta de novo em 10s
     } finally {
@@ -383,7 +389,16 @@ export default function TVPlayer({ code }: { code: string }) {
     return (
       <div className="tv-wait">
         <h1>NEGRET'S INDOOR</h1>
-        <div className="spin" />
+        <div className="code">{code}</div>
+        {loadErr ? (
+          <>
+            <p>Não foi possível ler a configuração desta TV.</p>
+            <p className="tv-load-err">{loadErr}</p>
+            <p>Tentando de novo sozinho. Se continuar, confirme que o código {code} está cadastrado no painel.</p>
+          </>
+        ) : (
+          <div className="spin" />
+        )}
       </div>
     );
   }
@@ -540,7 +555,7 @@ export default function TVPlayer({ code }: { code: string }) {
       {notice && <div className="tv-notice">{notice}</div>}
 
       <div className="tv-hint" style={{ opacity: controlsVisible ? 0.9 : 0, transition: 'opacity 1s' }}>
-        Toque na tela para entrar em tela cheia
+        {usingCache ? 'Sem conexão com o painel: mostrando a última configuração recebida' : 'Toque na tela para entrar em tela cheia'}
       </div>
     </div>
   );
