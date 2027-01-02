@@ -9,13 +9,15 @@ import BannerView from './BannerView';
 import ZoneLayout from './ZoneLayout';
 import { ClockView } from './ClockView';
 
-export default function SceneView({ scene, orientation, scenes, onEnded, onFail, onBlocked, tickers, loop, paused }: {
+export default function SceneView({ scene, orientation, scenes, onEnded, onFail, onBlocked, active, attempt, tickers, loop, paused }: {
   scene: Scene;
   orientation: Orientation;
   scenes: Scene[];
   onEnded: () => void;
   onFail?: (msg: string) => void;
   onBlocked?: (b: boolean) => void;
+  active?: boolean; // e a cena sendo exibida agora (YouTube fica montado sempre)
+  attempt?: number; // muda para pedir um player novo (reinicio/reinicio apos erro)
   tickers: Ticker[];
   loop?: boolean;
   paused?: boolean;
@@ -23,7 +25,7 @@ export default function SceneView({ scene, orientation, scenes, onEnded, onFail,
   const cfg = scene.config || {};
 
   switch (scene.type) {
-    case 'youtube': return <YouTubeView cfg={cfg} onEnded={onEnded} onFail={onFail} onBlocked={onBlocked} loop={loop} paused={paused} />;
+    case 'youtube': return <YouTubeView cfg={cfg} active={active} attempt={attempt} onEnded={onEnded} onFail={onFail} onBlocked={onBlocked} loop={loop} paused={paused} />;
     case 'video': return <VideoView cfg={cfg} onEnded={onEnded} loop={loop} paused={paused} />;
     case 'image': return <ImageView cfg={cfg} />;
     case 'text': return <TextView cfg={cfg} />;

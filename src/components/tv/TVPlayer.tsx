@@ -267,6 +267,10 @@ export default function TVPlayer({ code }: { code: string }) {
     }
     return out;
   }, [scenes, partners]);
+  // cenas de YouTube ficam MONTADAS o tempo todo (escondidas quando outra cena
+  // toca): na volta do loop o MESMO player recomeca com seekTo + play, sem ser
+  // recriado e sem mostrar tela de play
+  const ytScenes = useMemo(() => scenes.filter((s) => s.type === 'youtube'), [scenes]);
   const queueRef = useRef<QueueItem[]>(queue);
   queueRef.current = queue;
 
@@ -469,7 +473,31 @@ export default function TVPlayer({ code }: { code: string }) {
     <div className={'tv-root' + (controlsVisible ? '' : ' tv-hidden-cursor')} data-orientation={orientation}>
       <div className="tv-stage" style={{ position: 'absolute', ...stageStyle }}>
         <div className="tv-center" style={{ position: 'absolute', zIndex: 1, ...centerStyle }}>
-          {sceneToRender && (
+          {/* players de YouTube montados o tempo todo: so a cena atual aparece;
+              na volta do loop o mesmo player recomeca com seekTo + play */}
+          {ytScenes.map((s) => {
+            const isActive = !!sceneToRender && sceneToRender.id === s.id;
+            return (
+              <div key={s.id} className={isActive ? animClass(s.config, leaving) : ''} style={{ position: 'absolute', inset: 0, display: isActive ? undefined : 'none' }}>
+                <ErrorBoundary onError={() => { if (isActive) onSceneFail('Esta cena não pôde ser exibida. Verifique a configuração dela no painel.'); }}>
+                  <SceneView
+                    scene={s}
+                    orientation={orientation}
+                    scenes={scenes}
+                    onEnded={advance}
+                    onFail={onSceneFail}
+                    onBlocked={setBlocked}
+                    active={isActive}
+                    attempt={attempt}
+                    tickers={activeTickers}
+                    loop={singleVideoLoop}
+                    paused={paused}
+                  />
+                </ErrorBoundary>
+              </div>
+            );
+          })}
+          {sceneToRender && sceneToRender.type !== 'youtube' && (
             <div key={sceneToRender.id + ':' + attempt} className={animClass(sceneToRender.config, leaving)} style={{ position: 'absolute', inset: 0 }}>
               <ErrorBoundary onError={() => onSceneFail('Esta cena não pôde ser exibida. Verifique a configuração dela no painel.')}>
                 <SceneView
